@@ -12,6 +12,21 @@ function renderAllTables(events) {
         document.getElementById('pathFlowChart').parentElement.style.display = 'none';
         document.getElementById('dropOffPointsTable').parentElement.parentElement.style.display = 'none';
         document.getElementById('languagesTable').parentElement.style.display = 'none';
+    } else if (selectedProjectType === 'webapp') {
+        // Render webapp-specific tables
+        renderTimezonesTable(events);
+        renderLanguagesTable(events);
+        
+        // Show these tables
+        document.getElementById('timezonesTable').parentElement.style.display = 'block';
+        document.getElementById('languagesTable').parentElement.style.display = 'block';
+        
+        // Hide all other tables
+        document.getElementById('entryPagesTable').parentElement.style.display = 'none';
+        document.getElementById('exitPagesTable').parentElement.style.display = 'none';
+        document.getElementById('countriesTable').parentElement.style.display = 'none';
+        document.getElementById('searchQueriesTable').parentElement.style.display = 'none';
+        document.getElementById('engagingPagesTable').parentElement.style.display = 'none';
     } else {
         // Restore search queries table title if it was changed
         const searchQueriesTitle = document.getElementById('searchQueriesTable').parentElement.querySelector('h2');
@@ -578,5 +593,254 @@ function renderLanguagesTable(events) {
         document.getElementById('languagesTable').innerHTML = languageTable;
     } else {
         document.getElementById('languagesTable').innerHTML = '<div class="empty-state">No language data available.</div>';
+    }
+}
+
+function renderUserActionsTable(events) {
+    const actions = {};
+    events.forEach(e => {
+        if (e.event_type === 'click' || e.event_type === 'feature_use' || e.event_type === 'button_click') {
+            const key = e.action_name || e.feature_name || e.element_id || 'Unknown Action';
+            if (!actions[key]) {
+                actions[key] = { count: 0, users: new Set() };
+            }
+            actions[key].count++;
+            if (e.visitor_id) {
+                actions[key].users.add(e.visitor_id);
+            }
+        }
+    });
+    
+    const actionData = Object.entries(actions)
+        .map(([action, data]) => ({
+            action,
+            count: data.count,
+            uniqueUsers: data.users.size
+        }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 15);
+    
+    if (actionData.length > 0) {
+        const table = `
+            <div class="table-wrapper">
+                <table class="fit-content">
+                    <thead>
+                        <tr>
+                            <th>User Action</th>
+                            <th>Total Count</th>
+                            <th>Unique Users</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${actionData.map(a => `
+                            <tr>
+                                <td>${a.action}</td>
+                                <td>${a.count}</td>
+                                <td>${a.uniqueUsers}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+        document.getElementById('countriesTable').innerHTML = table;
+        document.getElementById('countriesTable').parentElement.querySelector('h2').textContent = 'Top User Actions';
+        document.getElementById('countriesTable').parentElement.style.display = 'block';
+    } else {
+        document.getElementById('countriesTable').innerHTML = '<div class="empty-state">No user action data available.</div>';
+        document.getElementById('countriesTable').parentElement.querySelector('h2').textContent = 'Top User Actions';
+        document.getElementById('countriesTable').parentElement.style.display = 'block';
+    }
+}
+
+function renderErrorsTable(events) {
+    const errors = {};
+    events.forEach(e => {
+        if (e.event_type === 'error' || e.event_type === 'js_error') {
+            const key = e.error_message || e.error_type || 'Unknown Error';
+            if (!errors[key]) {
+                errors[key] = { count: 0, feature: e.feature_name || 'N/A', lastSeen: parseInt(e.sk) };
+            }
+            errors[key].count++;
+            errors[key].lastSeen = Math.max(errors[key].lastSeen, parseInt(e.sk));
+        }
+    });
+    
+    const errorData = Object.entries(errors)
+        .map(([error, data]) => ({
+            error,
+            count: data.count,
+            feature: data.feature,
+            lastSeen: new Date(data.lastSeen).toLocaleString()
+        }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 15);
+    
+    if (errorData.length > 0) {
+        const table = `
+            <div class="table-wrapper">
+                <table class="fit-content">
+                    <thead>
+                        <tr>
+                            <th>Error Message</th>
+                            <th>Count</th>
+                            <th>Feature</th>
+                            <th>Last Seen</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${errorData.map(e => {
+                            const displayError = e.error.length > 60 ? e.error.substring(0, 57) + '...' : e.error;
+                            return `
+                                <tr>
+                                    <td>${displayError}</td>
+                                    <td>${e.count}</td>
+                                    <td>${e.feature}</td>
+                                    <td>${e.lastSeen}</td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+        document.getElementById('engagingPagesTable').innerHTML = table;
+        document.getElementById('engagingPagesTable').parentElement.querySelector('h2').textContent = 'Error Log';
+        document.getElementById('engagingPagesTable').parentElement.style.display = 'block';
+    } else {
+        document.getElementById('engagingPagesTable').innerHTML = '<div class="empty-state">No errors logged.</div>';
+        document.getElementById('engagingPagesTable').parentElement.querySelector('h2').textContent = 'Error Log';
+        document.getElementById('engagingPagesTable').parentElement.style.display = 'block';
+    }
+}
+
+function renderFeatureCompletionTable(events) {
+    const features = {};
+    events.forEach(e => {
+        if (e.feature_name) {
+            if (!features[e.feature_name]) {
+                features[e.feature_name] = { starts: 0, completes: 0, abandons: 0 };
+            }
+            if (e.event_type === 'feature_start') features[e.feature_name].starts++;
+            if (e.event_type === 'feature_complete') features[e.feature_name].completes++;
+            if (e.event_type === 'feature_abandon') features[e.feature_name].abandons++;
+        }
+    });
+    
+    const featureData = Object.entries(features)
+        .map(([feature, data]) => ({
+            feature,
+            starts: data.starts,
+            completes: data.completes,
+            abandons: data.abandons,
+            completionRate: data.starts > 0 ? ((data.completes / data.starts) * 100).toFixed(1) : '0.0',
+            abandonRate: data.starts > 0 ? ((data.abandons / data.starts) * 100).toFixed(1) : '0.0'
+        }))
+        .sort((a, b) => b.starts - a.starts)
+        .slice(0, 10);
+    
+    if (featureData.length > 0) {
+        const table = `
+            <div class="table-wrapper">
+                <table class="fit-content">
+                    <thead>
+                        <tr>
+                            <th>Feature</th>
+                            <th>Starts</th>
+                            <th>Completes</th>
+                            <th>Abandons</th>
+                            <th>Completion Rate</th>
+                            <th>Abandon Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${featureData.map(f => `
+                            <tr>
+                                <td>${f.feature}</td>
+                                <td>${f.starts}</td>
+                                <td>${f.completes}</td>
+                                <td>${f.abandons}</td>
+                                <td>${f.completionRate}%</td>
+                                <td>${f.abandonRate}%</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+        document.getElementById('navigationPathsTable').innerHTML = table;
+        document.getElementById('navigationPathsTable').parentElement.querySelector('h2').textContent = 'Feature Completion Rates';
+        document.getElementById('navigationPathsTable').parentElement.style.display = 'block';
+    } else {
+        document.getElementById('navigationPathsTable').innerHTML = '<div class="empty-state">No feature completion data available.</div>';
+        document.getElementById('navigationPathsTable').parentElement.querySelector('h2').textContent = 'Feature Completion Rates';
+        document.getElementById('navigationPathsTable').parentElement.style.display = 'block';
+    }
+}
+
+function renderUserWorkflowTable(events) {
+    // Track sequences of actions per session
+    const sessionWorkflows = {};
+    events.forEach(e => {
+        if (e.session_id && (e.event_type === 'feature_use' || e.event_type === 'click' || e.event_type === 'pageview')) {
+            if (!sessionWorkflows[e.session_id]) {
+                sessionWorkflows[e.session_id] = [];
+            }
+            sessionWorkflows[e.session_id].push({
+                time: parseInt(e.sk),
+                action: e.feature_name || e.path || e.action_name || 'Unknown'
+            });
+        }
+    });
+    
+    // Find common workflows (sequences of 3 actions)
+    const workflows = {};
+    Object.values(sessionWorkflows).forEach(session => {
+        const sorted = session.sort((a, b) => a.time - b.time);
+        for (let i = 0; i < sorted.length - 2; i++) {
+            const workflow = `${sorted[i].action} → ${sorted[i+1].action} → ${sorted[i+2].action}`;
+            workflows[workflow] = (workflows[workflow] || 0) + 1;
+        }
+    });
+    
+    const workflowData = Object.entries(workflows)
+        .map(([workflow, count]) => ({ workflow, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 10);
+    
+    if (workflowData.length > 0) {
+        const table = `
+            <div class="table-wrapper">
+                <table class="fit-content">
+                    <thead>
+                        <tr>
+                            <th>User Workflow Pattern</th>
+                            <th>Occurrences</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${workflowData.map(w => {
+                            const displayWorkflow = w.workflow.length > 80 ? w.workflow.substring(0, 77) + '...' : w.workflow;
+                            return `
+                                <tr>
+                                    <td>${displayWorkflow}</td>
+                                    <td>${w.count}</td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+            <div style="margin-top: 10px; color: #666; font-size: 14px;">
+                Common sequences of 3 consecutive actions
+            </div>
+        `;
+        document.getElementById('pathFlowChart').innerHTML = table;
+        document.getElementById('pathFlowChart').parentElement.querySelector('h2').textContent = 'User Workflow Patterns';
+        document.getElementById('pathFlowChart').parentElement.style.display = 'block';
+    } else {
+        document.getElementById('pathFlowChart').innerHTML = '<div class="empty-state">Not enough data for workflow analysis.</div>';
+        document.getElementById('pathFlowChart').parentElement.querySelector('h2').textContent = 'User Workflow Patterns';
+        document.getElementById('pathFlowChart').parentElement.style.display = 'block';
     }
 }

@@ -20,6 +20,7 @@
     <meta name="twitter:description" content="Lightweight event tracking. No cookies, no PII.">
     
     <link rel="stylesheet" href="style.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
     <div class="container">
@@ -43,19 +44,19 @@
 
         <section class="features">
             <div class="feature">
-                <div class="feature-icon">⚡</div>
+                <div class="feature-icon"><i data-lucide="zap"></i></div>
                 <h2>Lightweight</h2>
                 <p>~1KB tracking script</p>
                 <p class="feature-detail">Minimal impact on page load times</p>
             </div>
             <div class="feature">
-                <div class="feature-icon">🔒</div>
+                <div class="feature-icon"><i data-lucide="shield-check"></i></div>
                 <h2>Privacy-first</h2>
                 <p>No cookies, no PII</p>
                 <p class="feature-detail">GDPR & CCPA compliant by design</p>
             </div>
             <div class="feature">
-                <div class="feature-icon">☁️</div>
+                <div class="feature-icon"><i data-lucide="cloud"></i></div>
                 <h2>Serverless</h2>
                 <p>AWS Lambda + DynamoDB</p>
                 <p class="feature-detail">Scales automatically, pay per use</p>
@@ -65,12 +66,19 @@
         <section class="benefits">
             <h2 class="section-title">Why Choose Our Analytics?</h2>
             <ul class="benefits-list">
-                <li>✓ Set up in under 60 seconds</li>
-                <li>✓ Real-time event tracking</li>
-                <li>✓ No third-party dependencies</li>
-                <li>✓ Full data ownership</li>
+                <li><i data-lucide="check"></i> Set up in under 60 seconds</li>
+                <li><i data-lucide="check"></i> Real-time event tracking</li>
+                <li><i data-lucide="check"></i> No third-party dependencies</li>
+                <li><i data-lucide="check"></i> Full data ownership</li>
             </ul>
         </section>
     </div>
+    
+    <script>
+        // Initialize Lucide icons
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
+    </script>
 </body>
 </html>

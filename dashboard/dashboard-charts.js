@@ -123,6 +123,25 @@ function renderAllCharts(events, startDate, endDate) {
         // Hide multipage-specific charts
         document.getElementById('newVsReturningChart').parentElement.style.display = 'none';
         document.getElementById('userGrowthChart').parentElement.style.display = 'none';
+    } else if (selectedProjectType === 'webapp') {
+        // Show webapp-specific charts
+        renderNewVsReturningChart(events);
+        renderUserGrowthChart(events, startDate, endDate);
+        
+        // Show these charts
+        document.getElementById('newVsReturningChart').parentElement.style.display = 'block';
+        document.getElementById('userGrowthChart').parentElement.style.display = 'block';
+        
+        // Hide all other charts
+        document.getElementById('trafficSourcesChart').parentElement.style.display = 'none';
+        document.getElementById('sessionDurationChart').parentElement.style.display = 'none';
+        
+        if (document.getElementById('timeOnPageChart')) {
+            document.getElementById('timeOnPageChart').parentElement.style.display = 'none';
+        }
+        if (document.getElementById('scrollDepthChart')) {
+            document.getElementById('scrollDepthChart').parentElement.style.display = 'none';
+        }
     } else {
         // Show all multipage charts
         document.getElementById('newVsReturningChart').parentElement.style.display = 'block';
@@ -552,5 +571,279 @@ function renderScrollDepthChart(events) {
         document.getElementById('scrollDepthChart').innerHTML = chart;
     } else {
         document.getElementById('scrollDepthChart').innerHTML = '<div class="empty-state">No scroll depth data available.</div>';
+    }
+}
+
+function renderFeatureUsageChart(events) {
+    const featureUsage = {};
+    events.forEach(e => {
+        if (e.feature_name) {
+            featureUsage[e.feature_name] = (featureUsage[e.feature_name] || 0) + 1;
+        }
+    });
+    
+    const featureData = Object.entries(featureUsage)
+        .map(([feature, count]) => ({ feature, count }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, 10);
+    
+    if (featureData.length > 0) {
+        const maxCount = Math.max(...featureData.map(f => f.count));
+        const width = 700;
+        const height = 300;
+        const padding = 40;
+        const barWidth = (width - padding * 2) / featureData.length;
+        
+        const bars = featureData.map((f, i) => {
+            const barHeight = (f.count / maxCount) * (height - padding * 2);
+            const x = padding + i * barWidth;
+            const y = height - padding - barHeight;
+            const displayName = f.feature.length > 12 ? f.feature.substring(0, 10) + '..' : f.feature;
+            return `
+                <rect x="${x + 5}" y="${y}" width="${barWidth - 10}" height="${barHeight}" fill="#4f46e5" rx="4"/>
+                <text x="${x + barWidth / 2}" y="${height - 10}" text-anchor="middle" font-size="11" fill="#666" transform="rotate(-45 ${x + barWidth / 2} ${height - 10})">${displayName}</text>
+                <text x="${x + barWidth / 2}" y="${y - 5}" text-anchor="middle" font-size="12" fill="#333">${f.count}</text>
+            `;
+        }).join('');
+        
+        const chart = `
+            <svg width="100%" height="${height}" viewBox="0 0 ${width} ${height}" style="max-width:100%;">
+                <line x1="${padding}" y1="${padding}" x2="${padding}" y2="${height - padding}" stroke="#ddd" stroke-width="2"/>
+                <line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="#ddd" stroke-width="2"/>
+                ${bars}
+                <text x="10" y="${padding}" font-size="12" fill="#666">${maxCount}</text>
+                <text x="10" y="${height - padding}" font-size="12" fill="#666">0</text>
+            </svg>
+        `;
+        document.getElementById('trafficSourcesChart').innerHTML = chart;
+        document.getElementById('trafficSourcesChart').parentElement.querySelector('h2').textContent = 'Feature Usage';
+    } else {
+        document.getElementById('trafficSourcesChart').innerHTML = '<div class="empty-state">No feature usage data available.</div>';
+        document.getElementById('trafficSourcesChart').parentElement.querySelector('h2').textContent = 'Feature Usage';
+    }
+}
+
+function renderErrorRateChart(events, startDate, endDate) {
+    const chartStartDate = new Date(startDate);
+    const chartEndDate = new Date(endDate);
+    const errorsByDate = {};
+    
+    for (let d = new Date(chartStartDate); d <= chartEndDate; d.setDate(d.getDate() + 1)) {
+        const dateStr = d.toISOString().split('T')[0];
+        errorsByDate[dateStr] = { errors: 0, total: 0 };
+    }
+    
+    events.forEach(e => {
+        const date = new Date(parseInt(e.sk)).toISOString().split('T')[0];
+        if (errorsByDate[date]) {
+            errorsByDate[date].total++;
+            if (e.event_type === 'error' || e.event_type === 'js_error') {
+                errorsByDate[date].errors++;
+            }
+        }
+    });
+    
+    const dates = Object.keys(errorsByDate).sort();
+    const errorRates = dates.map(d => {
+        const data = errorsByDate[d];
+        return data.total > 0 ? ((data.errors / data.total) * 100).toFixed(2) : 0;
+    });
+    const maxRate = Math.max(...errorRates.map(r => parseFloat(r)), 1);
+    
+    if (dates.length > 0) {
+        const width = 800;
+        const height = 250;
+        const padding = 40;
+        const chartWidth = width - padding * 2;
+        const chartHeight = height - padding * 2;
+        
+        const points = dates.map((date, i) => {
+            const x = padding + (i / (dates.length - 1 || 1)) * chartWidth;
+            const y = padding + chartHeight - (parseFloat(errorRates[i]) / maxRate) * chartHeight;
+            return `${x},${y}`;
+        }).join(' ');
+        
+        const chart = `
+            <svg width="100%" height="${height}" viewBox="0 0 ${width} ${height}" style="max-width:100%;">
+                <line x1="${padding}" y1="${padding}" x2="${padding}" y2="${height - padding}" stroke="#ddd" stroke-width="2"/>
+                <line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="#ddd" stroke-width="2"/>
+                <polyline points="${points}" fill="none" stroke="#ef4444" stroke-width="2"/>
+                ${dates.map((date, i) => {
+                    const x = padding + (i / (dates.length - 1 || 1)) * chartWidth;
+                    const y = padding + chartHeight - (parseFloat(errorRates[i]) / maxRate) * chartHeight;
+                    return `<circle cx="${x}" cy="${y}" r="4" fill="#ef4444"/>`;
+                }).join('')}
+                ${dates.map((date, i) => {
+                    if (dates.length <= 7 || i % Math.ceil(dates.length / 7) === 0) {
+                        const x = padding + (i / (dates.length - 1 || 1)) * chartWidth;
+                        const [y, m, d] = date.split('-');
+                        return `<text x="${x}" y="${height - 10}" text-anchor="middle" font-size="12" fill="#666">${d}.${m}.${y}</text>`;
+                    }
+                    return '';
+                }).join('')}
+                <text x="10" y="${padding}" font-size="12" fill="#666">${maxRate.toFixed(2)}%</text>
+                <text x="10" y="${height - padding}" font-size="12" fill="#666">0%</text>
+            </svg>
+        `;
+        document.getElementById('sessionDurationChart').innerHTML = chart;
+        document.getElementById('sessionDurationChart').parentElement.querySelector('h2').textContent = 'Error Rate Over Time';
+    } else {
+        document.getElementById('sessionDurationChart').innerHTML = '<div class="empty-state">No error data available.</div>';
+        document.getElementById('sessionDurationChart').parentElement.querySelector('h2').textContent = 'Error Rate Over Time';
+    }
+}
+
+function renderRetentionCohortChart(events) {
+    // Group users by first visit date
+    const userFirstVisit = {};
+    const userVisits = {};
+    
+    events.forEach(e => {
+        if (e.visitor_id && e.event_type === 'pageview') {
+            const date = new Date(parseInt(e.sk)).toISOString().split('T')[0];
+            
+            if (!userFirstVisit[e.visitor_id]) {
+                userFirstVisit[e.visitor_id] = date;
+            }
+            
+            if (!userVisits[e.visitor_id]) {
+                userVisits[e.visitor_id] = new Set();
+            }
+            userVisits[e.visitor_id].add(date);
+        }
+    });
+    
+    // Calculate retention by cohort
+    const cohorts = {};
+    Object.entries(userFirstVisit).forEach(([userId, firstDate]) => {
+        if (!cohorts[firstDate]) {
+            cohorts[firstDate] = { total: 0, day1: 0, day7: 0, day30: 0 };
+        }
+        cohorts[firstDate].total++;
+        
+        const visits = Array.from(userVisits[userId]).sort();
+        const firstVisitDate = new Date(firstDate);
+        
+        visits.forEach(visitDate => {
+            const daysDiff = Math.floor((new Date(visitDate) - firstVisitDate) / (1000 * 60 * 60 * 24));
+            if (daysDiff >= 1 && daysDiff < 2) cohorts[firstDate].day1++;
+            if (daysDiff >= 7 && daysDiff < 8) cohorts[firstDate].day7++;
+            if (daysDiff >= 30 && daysDiff < 31) cohorts[firstDate].day30++;
+        });
+    });
+    
+    const cohortData = Object.entries(cohorts)
+        .map(([date, data]) => ({
+            date,
+            total: data.total,
+            day1: data.total > 0 ? ((data.day1 / data.total) * 100).toFixed(1) : 0,
+            day7: data.total > 0 ? ((data.day7 / data.total) * 100).toFixed(1) : 0,
+            day30: data.total > 0 ? ((data.day30 / data.total) * 100).toFixed(1) : 0
+        }))
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(-7);
+    
+    if (cohortData.length > 0) {
+        const table = `
+            <div class="table-wrapper">
+                <table class="fit-content">
+                    <thead>
+                        <tr>
+                            <th>Cohort Date</th>
+                            <th>Users</th>
+                            <th>Day 1</th>
+                            <th>Day 7</th>
+                            <th>Day 30</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${cohortData.map(c => `
+                            <tr>
+                                <td>${c.date}</td>
+                                <td>${c.total}</td>
+                                <td>${c.day1}%</td>
+                                <td>${c.day7}%</td>
+                                <td>${c.day30}%</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+            <div style="margin-top: 10px; color: #666; font-size: 14px;">
+                Retention rates show % of users who returned on specific days after first visit
+            </div>
+        `;
+        document.getElementById('timeOnPageChart').innerHTML = table;
+        document.getElementById('timeOnPageChart').parentElement.querySelector('h2').textContent = 'User Retention Cohorts';
+        document.getElementById('timeOnPageChart').parentElement.style.display = 'block';
+    } else {
+        document.getElementById('timeOnPageChart').innerHTML = '<div class="empty-state">Not enough data for retention analysis.</div>';
+        document.getElementById('timeOnPageChart').parentElement.querySelector('h2').textContent = 'User Retention Cohorts';
+        document.getElementById('timeOnPageChart').parentElement.style.display = 'block';
+    }
+}
+
+function renderApiPerformanceChart(events) {
+    const apiCalls = {};
+    events.forEach(e => {
+        if (e.event_type === 'api_call' && e.api_endpoint && parseInt(e.response_time) > 0) {
+            if (!apiCalls[e.api_endpoint]) {
+                apiCalls[e.api_endpoint] = { times: [], errors: 0 };
+            }
+            apiCalls[e.api_endpoint].times.push(parseInt(e.response_time));
+            if (e.status_code && parseInt(e.status_code) >= 400) {
+                apiCalls[e.api_endpoint].errors++;
+            }
+        }
+    });
+    
+    const apiData = Object.entries(apiCalls)
+        .map(([endpoint, data]) => ({
+            endpoint,
+            avgTime: Math.floor(data.times.reduce((a, b) => a + b, 0) / data.times.length),
+            calls: data.times.length,
+            errors: data.errors,
+            errorRate: ((data.errors / data.times.length) * 100).toFixed(1)
+        }))
+        .sort((a, b) => b.calls - a.calls)
+        .slice(0, 10);
+    
+    if (apiData.length > 0) {
+        const table = `
+            <div class="table-wrapper">
+                <table class="fit-content">
+                    <thead>
+                        <tr>
+                            <th>API Endpoint</th>
+                            <th>Calls</th>
+                            <th>Avg Response</th>
+                            <th>Errors</th>
+                            <th>Error Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${apiData.map(a => {
+                            const displayEndpoint = a.endpoint.length > 40 ? a.endpoint.substring(0, 37) + '...' : a.endpoint;
+                            return `
+                                <tr>
+                                    <td>${displayEndpoint}</td>
+                                    <td>${a.calls}</td>
+                                    <td>${a.avgTime}ms</td>
+                                    <td>${a.errors}</td>
+                                    <td>${a.errorRate}%</td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+        document.getElementById('scrollDepthChart').innerHTML = table;
+        document.getElementById('scrollDepthChart').parentElement.querySelector('h2').textContent = 'API Performance';
+        document.getElementById('scrollDepthChart').parentElement.style.display = 'block';
+    } else {
+        document.getElementById('scrollDepthChart').innerHTML = '<div class="empty-state">No API performance data available.</div>';
+        document.getElementById('scrollDepthChart').parentElement.querySelector('h2').textContent = 'API Performance';
+        document.getElementById('scrollDepthChart').parentElement.style.display = 'block';
     }
 }

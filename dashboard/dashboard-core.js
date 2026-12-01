@@ -34,6 +34,11 @@ async function loadData() {
         return;
     }
 
+    // Show all sections
+    document.querySelectorAll('.dashboard-section').forEach(section => {
+        section.style.display = 'block';
+    });
+
     setLoadingState();
 
     try {
@@ -46,15 +51,48 @@ async function loadData() {
         
         const data = await response.json();
         
-        renderMetrics(data.events, startDate, endDate);
-        window.chartData = data.events;
-        renderChart();
-        renderAllCharts(data.events, startDate, endDate);
-        renderAllTables(data.events);
-        renderNavigationAnalysis(data.events);
-        renderEventsTable(data.events);
+        // Wrap each render function in try-catch to prevent one failure from blocking others
+        try {
+            renderMetrics(data.events, startDate, endDate);
+        } catch (err) {
+            console.error('Error rendering metrics:', err);
+        }
+        
+        try {
+            window.chartData = data.events;
+            renderChart();
+        } catch (err) {
+            console.error('Error rendering chart:', err);
+        }
+        
+        try {
+            renderAllCharts(data.events, startDate, endDate);
+        } catch (err) {
+            console.error('Error rendering all charts:', err);
+        }
+        
+        try {
+            renderAllTables(data.events);
+        } catch (err) {
+            console.error('Error rendering tables:', err);
+        }
+        
+        try {
+            renderNavigationAnalysis(data.events);
+        } catch (err) {
+            console.error('Error rendering navigation analysis:', err);
+        }
+        
+        try {
+            renderEventsTable(data.events);
+        } catch (err) {
+            console.error('Error rendering events table:', err);
+        }
     } catch (err) {
+        // Clear loading state on error
+        clearLoadingState();
         document.getElementById('eventsTable').innerHTML = `<div class="empty-state">Error: ${err.message}</div>`;
+        console.error('Error loading data:', err);
     }
 }
 
@@ -78,6 +116,31 @@ function setLoadingState() {
      'timezonesTable', 'languagesTable'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.innerHTML = spinnerContainer;
+    });
+}
+
+function clearLoadingState() {
+    // Clear spinners and show error message for elements that still have spinners
+    const emptyState = '<div class="empty-state">Unable to load data</div>';
+    
+    ['totalEvents', 'pageviews', 'avgSessionDuration', 'uniqueScreens', 'topSource', 
+     'pagesPerSession', 'returnRate', 'engagementRate', 'avgActiveTime', 'avgScrollDepth',
+     'sessionFrequency', 'topCountry', 'topLanguage'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.innerHTML.includes('spinner')) {
+            el.innerHTML = '-';
+        }
+    });
+    
+    ['eventsTable', 'eventsChart', 'trafficSourcesChart', 'sessionDurationChart', 
+     'entryPagesTable', 'exitPagesTable', 'countriesTable', 'searchQueriesTable', 
+     'engagingPagesTable', 'newVsReturningChart', 'userGrowthChart',
+     'navigationPathsTable', 'pathFlowChart', 'dropOffPointsTable', 'backButtonChart',
+     'timezonesTable', 'languagesTable'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el && el.innerHTML.includes('spinner')) {
+            el.innerHTML = emptyState;
+        }
     });
 }
 

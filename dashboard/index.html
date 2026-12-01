@@ -6,223 +6,288 @@
     <title>Analytics Dashboard</title>
     <link rel="stylesheet" href="common.css">
     <link rel="stylesheet" href="dashboard.css">
+    <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
     <div class="container">
         <div class="header">
-            <h1>Analytics Dashboard</h1>
-            <div>
-                <button class="btn btn-success" onclick="showAddProject()" style="margin-right: 10px;">+ Add Project</button>
-                <button class="btn btn-primary" onclick="logout()">Logout</button>
+            <div class="header-left">
+                <h1><i data-lucide="bar-chart-3"></i> Analytics Dashboard</h1>
+                <div id="projectTypeIndicator" class="project-type-badge" style="display: none;"></div>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-success" onclick="showAddProject()">
+                    <i data-lucide="plus"></i> Add Project
+                </button>
+                <button class="btn btn-primary" onclick="logout()">
+                    <i data-lucide="log-out"></i> Logout
+                </button>
             </div>
         </div>
         
         <div id="modals"></div>
         
-        <div class="filters">
-            <div class="dropdown">
-                <button class="dropdown-trigger dropdown-input" onclick="toggleDropdown('projectMenu')" id="projectTrigger">
-                    <span>Select Project</span> <span>▼</span>
-                </button>
-                <div id="projectMenu" class="dropdown-menu hidden"></div>
-            </div>
-            <input type="date" id="startDate">
-            <input type="date" id="endDate">
-            <button class="btn btn-primary" onclick="loadData()">Refresh</button>
-            <button class="btn btn-danger" onclick="deleteProject()" style="margin-left: auto;">Delete Project</button>
-        </div>
-
-        <div class="stats">
-            <div class="stat">
-                <h3>Total Events</h3>
-                <div class="value" id="totalEvents">-</div>
-            </div>
-            <div class="stat">
-                <h3>Pageviews</h3>
-                <div class="value" id="pageviews">-</div>
-            </div>
-            <div class="stat">
-                <h3>Avg Session</h3>
-                <div class="value" id="avgSessionDuration">-</div>
-            </div>
-            <div class="stat">
-                <h3>Pages/Session</h3>
-                <div class="value" id="pagesPerSession">-</div>
-            </div>
-            <div class="stat">
-                <h3>Return Rate</h3>
-                <div class="value" id="returnRate">-</div>
-            </div>
-            <div class="stat">
-                <h3>Unique Screens</h3>
-                <div class="value" id="uniqueScreens">-</div>
-            </div>
-            <div class="stat">
-                <h3>Top Source</h3>
-                <div class="value" id="topSource">-</div>
-            </div>
-        </div>
-
-        <div class="stats">
-            <div class="stat">
-                <h3>Engagement Rate</h3>
-                <div class="value" id="engagementRate">-</div>
-            </div>
-            <div class="stat">
-                <h3>Avg Active Time</h3>
-                <div class="value" id="avgActiveTime">-</div>
-            </div>
-            <div class="stat">
-                <h3>Avg Scroll Depth</h3>
-                <div class="value" id="avgScrollDepth">-</div>
-            </div>
-            <div class="stat">
-                <h3>Session Frequency</h3>
-                <div class="value" id="sessionFrequency">-</div>
-            </div>
-            <div class="stat">
-                <h3>Top Country</h3>
-                <div class="value" id="topCountry">-</div>
-            </div>
-            <div class="stat">
-                <h3>Top Language</h3>
-                <div class="value" id="topLanguage">-</div>
-            </div>
-        </div>
-
-        <div class="events" style="margin-top: 20px; margin-bottom: 20px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 15px; flex-wrap: wrap;">
-                <h2 id="chartTitle">Events Over Time</h2>
-                <div class="dropdown" style="text-align: right;">
-                    <button class="dropdown-trigger dropdown-input" onclick="toggleDropdown('chartMetricMenu')" id="chartMetricTrigger" style="width: auto;">
-                        <span>Events</span> <span>▼</span>
+        <div class="filters-card">
+            <div class="filters-section">
+                <label class="filter-label">Project</label>
+                <div class="dropdown dropdown-full-width">
+                    <button class="dropdown-trigger dropdown-input" onclick="toggleDropdown('projectMenu')" id="projectTrigger">
+                        <span>Select Project</span> <i data-lucide="chevron-down"></i>
                     </button>
-                    <div id="chartMetricMenu" class="dropdown-menu hidden" style="right: 0; left: auto; text-align: left;">
-                        <a href="#" onclick="selectChartMetric('events', 'Events'); return false;">Events</a>
-                        <a href="#" onclick="selectChartMetric('users', 'Active Users'); return false;">Active Users</a>
-                        <a href="#" onclick="selectChartMetric('pageviews', 'Pageviews'); return false;">Pageviews</a>
-                        <a href="#" onclick="selectChartMetric('sessions', 'Sessions'); return false;">Sessions</a>
-                        <a href="#" onclick="selectChartMetric('engagement', 'Engagement Rate'); return false;">Engagement Rate</a>
-                        <a href="#" onclick="selectChartMetric('duration', 'Avg Session Duration'); return false;">Avg Session Duration</a>
-                    </div>
+                    <div id="projectMenu" class="dropdown-menu hidden"></div>
                 </div>
             </div>
-            <div id="eventsChart" class="loading">Loading...</div>
-        </div>
-
-        <div class="widgets-row">
-            <div class="events">
-                <h2>Traffic Sources</h2>
-                <div id="trafficSourcesChart" class="loading">Loading...</div>
+            
+            <div class="filters-section">
+                <label class="filter-label">Date Range</label>
+                <div class="date-range-inputs">
+                    <input type="date" id="startDate" placeholder="Start Date">
+                    <span class="date-separator">→</span>
+                    <input type="date" id="endDate" placeholder="End Date">
+                </div>
             </div>
-
-            <div class="events">
-                <h2>Session Duration Distribution</h2>
-                <div id="sessionDurationChart" class="loading">Loading...</div>
-            </div>
-        </div>
-
-        <div class="widgets-row">
-            <div class="events">
-                <h2>Time on Page Distribution</h2>
-                <div id="timeOnPageChart" class="loading">Loading...</div>
-            </div>
-
-            <div class="events">
-                <h2>Scroll Depth Milestones</h2>
-                <div id="scrollDepthChart" class="loading">Loading...</div>
+            
+            <div class="filters-actions">
+                <button class="btn btn-primary btn-refresh" onclick="loadData()">
+                    <i data-lucide="refresh-cw"></i> Refresh Data
+                </button>
+                <button class="btn btn-danger btn-delete" onclick="deleteProject()">
+                    <i data-lucide="trash-2"></i> Delete
+                </button>
             </div>
         </div>
 
-        <div class="widgets-row">
-            <div class="events">
-                <h2>New vs Returning Users</h2>
-                <div id="newVsReturningChart" class="loading">Loading...</div>
+        <!-- Key Metrics Section -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title"><i data-lucide="trending-up"></i> Key Metrics</h2>
+                <p class="section-subtitle">Overview of your most important metrics</p>
             </div>
-
-            <div class="events" style="visibility: hidden;">
-                <!-- Placeholder for grid alignment -->
+            <div class="stats" id="statsRow1">
+                <div class="stat">
+                    <h3>Total Events</h3>
+                    <div class="value" id="totalEvents">-</div>
+                </div>
+                <div class="stat">
+                    <h3>Pageviews</h3>
+                    <div class="value" id="pageviews">-</div>
+                </div>
+                <div class="stat">
+                    <h3>Avg Session</h3>
+                    <div class="value" id="avgSessionDuration">-</div>
+                </div>
+                <div class="stat">
+                    <h3>Pages/Session</h3>
+                    <div class="value" id="pagesPerSession">-</div>
+                </div>
+                <div class="stat">
+                    <h3>Return Rate</h3>
+                    <div class="value" id="returnRate">-</div>
+                </div>
+                <div class="stat">
+                    <h3>Unique Screens</h3>
+                    <div class="value" id="uniqueScreens">-</div>
+                </div>
+                <div class="stat">
+                    <h3>Top Source</h3>
+                    <div class="value" id="topSource">-</div>
+                </div>
             </div>
-        </div>
+        </section>
 
-        <div class="widgets-row">
-            <div class="events">
-                <h2>User Growth Trend</h2>
-                <div id="userGrowthChart" class="loading">Loading...</div>
+        <!-- Secondary Metrics Section -->
+        <section class="dashboard-section">
+            <div class="stats" id="statsRow2">
+                <div class="stat">
+                    <h3>Engagement Rate</h3>
+                    <div class="value" id="engagementRate">-</div>
+                </div>
+                <div class="stat">
+                    <h3>Avg Active Time</h3>
+                    <div class="value" id="avgActiveTime">-</div>
+                </div>
+                <div class="stat">
+                    <h3>Avg Scroll Depth</h3>
+                    <div class="value" id="avgScrollDepth">-</div>
+                </div>
+                <div class="stat">
+                    <h3>Session Frequency</h3>
+                    <div class="value" id="sessionFrequency">-</div>
+                </div>
+                <div class="stat">
+                    <h3>Top Country</h3>
+                    <div class="value" id="topCountry">-</div>
+                </div>
+                <div class="stat">
+                    <h3>Top Language</h3>
+                    <div class="value" id="topLanguage">-</div>
+                </div>
             </div>
+        </section>
 
-            <div class="events" style="visibility: hidden;">
-                <!-- Placeholder for grid alignment -->
+        <!-- Main Chart Section -->
+        <section class="dashboard-section">
+            <div class="chart-card">
+                <div class="chart-header">
+                    <div>
+                        <h2 id="chartTitle" class="chart-title">Events Over Time</h2>
+                        <p class="chart-subtitle">Track your metrics over the selected period</p>
+                    </div>
+                    <div class="dropdown">
+                        <button class="dropdown-trigger dropdown-input chart-metric-selector" onclick="toggleDropdown('chartMetricMenu')" id="chartMetricTrigger">
+                            <span>Events</span> <i data-lucide="chevron-down"></i>
+                        </button>
+                        <div id="chartMetricMenu" class="dropdown-menu hidden">
+                            <a href="#" onclick="selectChartMetric('events', 'Events'); return false;">Events</a>
+                            <a href="#" onclick="selectChartMetric('users', 'Active Users'); return false;">Active Users</a>
+                            <a href="#" onclick="selectChartMetric('pageviews', 'Pageviews'); return false;">Pageviews</a>
+                            <a href="#" onclick="selectChartMetric('sessions', 'Sessions'); return false;">Sessions</a>
+                            <a href="#" onclick="selectChartMetric('engagement', 'Engagement Rate'); return false;">Engagement Rate</a>
+                            <a href="#" onclick="selectChartMetric('duration', 'Avg Session Duration'); return false;">Avg Session Duration</a>
+                        </div>
+                    </div>
+                </div>
+                <div id="eventsChart" class="loading">Loading...</div>
             </div>
-        </div>
+        </section>
 
-        <div class="widgets-row">
-            <div class="events">
-                <h2>Entry Pages</h2>
-                <div id="entryPagesTable" class="loading">Loading...</div>
+        <!-- Analytics Charts Section -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title"><i data-lucide="bar-chart-2"></i> Analytics Breakdown</h2>
             </div>
+            <div class="widgets-row">
+                <div class="chart-card">
+                    <h3 class="widget-title">Traffic Sources</h3>
+                    <div id="trafficSourcesChart" class="loading">Loading...</div>
+                </div>
 
-            <div class="events">
-                <h2>Exit Pages</h2>
-                <div id="exitPagesTable" class="loading">Loading...</div>
+                <div class="chart-card">
+                    <h3 class="widget-title">Session Duration Distribution</h3>
+                    <div id="sessionDurationChart" class="loading">Loading...</div>
+                </div>
             </div>
-        </div>
+        </section>
 
-        <div class="widgets-row">
-            <div class="events">
-                <h2>Top Countries</h2>
-                <div id="countriesTable" class="loading">Loading...</div>
+        <section class="dashboard-section">
+            <div class="widgets-row">
+                <div class="chart-card">
+                    <h3 class="widget-title">Time on Page Distribution</h3>
+                    <div id="timeOnPageChart" class="loading">Loading...</div>
+                </div>
+
+                <div class="chart-card">
+                    <h3 class="widget-title">Scroll Depth Milestones</h3>
+                    <div id="scrollDepthChart" class="loading">Loading...</div>
+                </div>
             </div>
+        </section>
 
-            <div class="events">
-                <h2>Top Search Queries</h2>
-                <div id="searchQueriesTable" class="loading">Loading...</div>
+        <section class="dashboard-section">
+            <div class="widgets-row">
+                <div class="chart-card">
+                    <h3 class="widget-title">New vs Returning Users</h3>
+                    <div id="newVsReturningChart" class="loading">Loading...</div>
+                </div>
+
+                <div class="chart-card">
+                    <h3 class="widget-title">User Growth Trend</h3>
+                    <div id="userGrowthChart" class="loading">Loading...</div>
+                </div>
             </div>
-        </div>
+        </section>
 
-        <div class="widgets-row">
-            <div class="events">
-                <h2>Top Timezones</h2>
-                <div id="timezonesTable" class="loading">Loading...</div>
+        <!-- Data Tables Section -->
+        <section class="dashboard-section">
+            <div class="section-header">
+                <h2 class="section-title"><i data-lucide="table"></i> Detailed Analytics</h2>
             </div>
+            <div class="widgets-row">
+                <div class="chart-card">
+                    <h3 class="widget-title">Entry Pages</h3>
+                    <div id="entryPagesTable" class="loading">Loading...</div>
+                </div>
 
-            <div class="events">
-                <h2>Top Languages</h2>
-                <div id="languagesTable" class="loading">Loading...</div>
+                <div class="chart-card">
+                    <h3 class="widget-title">Exit Pages</h3>
+                    <div id="exitPagesTable" class="loading">Loading...</div>
+                </div>
             </div>
-        </div>
+        </section>
 
-        <div class="events" style="margin-top: 20px;">
-            <h2>Top Engaging Pages</h2>
-            <div id="engagingPagesTable" class="loading">Loading...</div>
-        </div>
+        <section class="dashboard-section">
+            <div class="widgets-row">
+                <div class="chart-card">
+                    <h3 class="widget-title">Top Countries</h3>
+                    <div id="countriesTable" class="loading">Loading...</div>
+                </div>
 
-        <div class="events" style="margin-top: 20px;">
-            <h2>Navigation Paths</h2>
-            <div id="navigationPathsTable" class="loading">Loading...</div>
-        </div>
+                <div class="chart-card">
+                    <h3 class="widget-title">Top Search Queries</h3>
+                    <div id="searchQueriesTable" class="loading">Loading...</div>
+                </div>
+            </div>
+        </section>
 
-        <div class="events" style="margin-top: 20px; margin-bottom: 20px;">
-            <h2>Page Flow Analysis</h2>
-            <div id="pathFlowChart" class="loading">Loading...</div>
-        </div>
+        <section class="dashboard-section">
+            <div class="widgets-row">
+                <div class="chart-card">
+                    <h3 class="widget-title">Top Timezones</h3>
+                    <div id="timezonesTable" class="loading">Loading...</div>
+                </div>
 
-        <div class="widgets-row">
-            <div class="events">
-                <h2>Drop-off Points</h2>
+                <div class="chart-card">
+                    <h3 class="widget-title">Top Languages</h3>
+                    <div id="languagesTable" class="loading">Loading...</div>
+                </div>
+            </div>
+        </section>
+
+        <section class="dashboard-section">
+            <div class="chart-card">
+                <h3 class="widget-title">Top Engaging Pages</h3>
+                <div id="engagingPagesTable" class="loading">Loading...</div>
+            </div>
+        </section>
+
+        <section class="dashboard-section">
+            <div class="chart-card">
+                <h3 class="widget-title">Navigation Paths</h3>
+                <div id="navigationPathsTable" class="loading">Loading...</div>
+            </div>
+        </section>
+
+        <section class="dashboard-section">
+            <div class="chart-card">
+                <h3 class="widget-title">Page Flow Analysis</h3>
+                <div id="pathFlowChart" class="loading">Loading...</div>
+            </div>
+        </section>
+
+        <section class="dashboard-section">
+            <div class="chart-card">
+                <h3 class="widget-title">Drop-off Points</h3>
                 <div id="dropOffPointsTable" class="loading">Loading...</div>
             </div>
+        </section>
 
-            <div class="events">
-                <h2>Back Button Usage</h2>
+        <section class="dashboard-section">
+            <div class="chart-card">
+                <h3 class="widget-title">Back Button Usage</h3>
                 <div id="backButtonChart" class="loading">Loading...</div>
             </div>
-        </div>
+        </section>
 
-        <div class="events" style="margin-top: 20px;">
-            <h2>Recent Events</h2>
-            <div id="eventsTable" class="loading">Loading...</div>
-        </div>
+        <!-- Recent Events Section -->
+        <section class="dashboard-section">
+            <div class="chart-card">
+                <div class="section-header">
+                    <h3 class="widget-title"><i data-lucide="clock"></i> Recent Events</h3>
+                    <p class="section-subtitle">Latest activity from your users</p>
+                </div>
+                <div id="eventsTable" class="loading">Loading...</div>
+            </div>
+        </section>
     </div>
 
     <script src="auth.js"></script>
@@ -236,7 +301,16 @@
             .then(response => response.text())
             .then(html => {
                 document.getElementById('modals').innerHTML = html;
+                // Initialize Lucide icons after modals are loaded
+                if (typeof lucide !== 'undefined') {
+                    lucide.createIcons();
+                }
             });
+        
+        // Initialize Lucide icons on page load
+        if (typeof lucide !== 'undefined') {
+            lucide.createIcons();
+        }
     </script>
     <script src="dashboard-metrics.js"></script>
     <script src="dashboard-charts.js"></script>

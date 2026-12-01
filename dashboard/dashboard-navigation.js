@@ -11,7 +11,20 @@ function renderNavigationAnalysis(events) {
         return;
     }
     
-    // Show navigation analysis for multipage projects
+    if (selectedProjectType === 'webapp') {
+        // Show only specific navigation widgets for webapp
+        document.getElementById('navigationPathsTable').parentElement.style.display = 'block';
+        document.getElementById('pathFlowChart').parentElement.style.display = 'block';
+        document.getElementById('dropOffPointsTable').parentElement.parentElement.style.display = 'block';
+        document.getElementById('backButtonChart').parentElement.style.display = 'none';
+        
+        renderNavigationPaths(events);
+        renderPathFlow(events);
+        renderDropOffPoints(events);
+        return;
+    }
+    
+    // Show all navigation analysis for multipage projects
     document.getElementById('navigationPathsTable').parentElement.style.display = 'block';
     document.getElementById('pathFlowChart').parentElement.style.display = 'block';
     document.getElementById('dropOffPointsTable').parentElement.parentElement.style.display = 'block';

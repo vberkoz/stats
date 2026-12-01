@@ -1,21 +1,32 @@
 function renderMetrics(events, startDate, endDate) {
     // Get all stats containers
-    const statsContainers = document.querySelectorAll('.stats');
+    const statsRow1 = document.getElementById('statsRow1');
+    const statsRow2 = document.getElementById('statsRow2');
+    
+    if (!statsRow1) {
+        console.error('statsRow1 not found');
+        return;
+    }
     
     if (selectedProjectType === 'landing') {
         // Hide second stats container for landing
-        if (statsContainers[1]) statsContainers[1].style.display = 'none';
+        if (statsRow2) statsRow2.style.display = 'none';
         
         // Show and render landing page metrics in first container
-        if (statsContainers[0]) {
-            statsContainers[0].style.display = 'grid';
-            renderLandingMetrics(events);
-        }
+        statsRow1.style.display = 'grid';
+        renderLandingMetrics(events);
+    } else if (selectedProjectType === 'webapp') {
+        // Show both stats containers for webapp
+        statsRow1.style.display = 'grid';
+        if (statsRow2) statsRow2.style.display = 'grid';
+        
+        // Render webapp metrics
+        renderWebappMetrics(events);
     } else {
         // Restore multipage metrics structure if needed
-        if (statsContainers[0] && statsContainers[0].querySelector('#landingPageviews')) {
+        if (statsRow1.querySelector('#landingPageviews') || statsRow1.querySelector('#webappActiveUsers')) {
             // Need to restore original multipage structure
-            statsContainers[0].innerHTML = `
+            statsRow1.innerHTML = `
                 <div class="stat">
                     <h3>Total Events</h3>
                     <div class="value" id="totalEvents">-</div>
@@ -45,10 +56,40 @@ function renderMetrics(events, startDate, endDate) {
                     <div class="value" id="topSource">-</div>
                 </div>
             `;
+            
+            if (statsRow2) {
+                statsRow2.innerHTML = `
+                    <div class="stat">
+                        <h3>Engagement Rate</h3>
+                        <div class="value" id="engagementRate">-</div>
+                    </div>
+                    <div class="stat">
+                        <h3>Avg Active Time</h3>
+                        <div class="value" id="avgActiveTime">-</div>
+                    </div>
+                    <div class="stat">
+                        <h3>Avg Scroll Depth</h3>
+                        <div class="value" id="avgScrollDepth">-</div>
+                    </div>
+                    <div class="stat">
+                        <h3>Session Frequency</h3>
+                        <div class="value" id="sessionFrequency">-</div>
+                    </div>
+                    <div class="stat">
+                        <h3>Top Country</h3>
+                        <div class="value" id="topCountry">-</div>
+                    </div>
+                    <div class="stat">
+                        <h3>Top Language</h3>
+                        <div class="value" id="topLanguage">-</div>
+                    </div>
+                `;
+            }
         }
         
         // Show both stats containers for multipage
-        statsContainers.forEach(el => el.style.display = 'grid');
+        statsRow1.style.display = 'grid';
+        if (statsRow2) statsRow2.style.display = 'grid';
         
         // Render multipage metrics
         renderMultipageMetrics(events);
@@ -57,7 +98,7 @@ function renderMetrics(events, startDate, endDate) {
 
 function renderLandingMetrics(events) {
     // Create landing-specific stats container
-    const statsContainer = document.querySelector('.stats');
+    const statsContainer = document.getElementById('statsRow1');
     statsContainer.style.display = 'grid';
     statsContainer.innerHTML = `
         <div class="stat">
@@ -182,7 +223,10 @@ function renderLandingMetrics(events) {
 
 function renderMultipageMetrics(events) {
     // Show both stats containers for multipage
-    document.querySelectorAll('.stats').forEach(el => el.style.display = 'grid');
+    const statsRow1 = document.getElementById('statsRow1');
+    const statsRow2 = document.getElementById('statsRow2');
+    if (statsRow1) statsRow1.style.display = 'grid';
+    if (statsRow2) statsRow2.style.display = 'grid';
     
     document.getElementById('totalEvents').textContent = events.length;
     document.getElementById('pageviews').textContent = events.filter(e => e.event_type === 'pageview').length;
@@ -301,4 +345,159 @@ function renderMultipageMetrics(events) {
     });
     const topLang = Object.entries(languages).sort((a, b) => b[1] - a[1])[0];
     document.getElementById('topLanguage').textContent = topLang ? topLang[0].toUpperCase() : 'N/A';
+}
+
+function renderWebappMetrics(events) {
+    // Create webapp-specific stats container
+    const statsRow1 = document.getElementById('statsRow1');
+    const statsRow2 = document.getElementById('statsRow2');
+    
+    // First row - Core webapp metrics
+    statsRow1.innerHTML = `
+        <div class="stat">
+            <h3>Active Users</h3>
+            <div class="value" id="webappActiveUsers">-</div>
+        </div>
+        <div class="stat">
+            <h3>Avg Session</h3>
+            <div class="value" id="webappSessionDuration">-</div>
+        </div>
+        <div class="stat">
+            <h3>Error Rate</h3>
+            <div class="value" id="webappErrorRate">-</div>
+        </div>
+        <div class="stat">
+            <h3>Actions/Session</h3>
+            <div class="value" id="webappActionsPerSession">-</div>
+        </div>
+        <div class="stat">
+            <h3>Feature Usage</h3>
+            <div class="value" id="webappFeatureUsage">-</div>
+        </div>
+        <div class="stat">
+            <h3>Login Events</h3>
+            <div class="value" id="webappLoginEvents">-</div>
+        </div>
+        <div class="stat">
+            <h3>Retention Rate</h3>
+            <div class="value" id="webappRetentionRate">-</div>
+        </div>
+    `;
+    
+    // Second row - Additional webapp metrics
+    statsRow2.innerHTML = `
+        <div class="stat">
+            <h3>Avg API Response</h3>
+            <div class="value" id="webappApiResponse">-</div>
+        </div>
+        <div class="stat">
+            <h3>Feature Completion</h3>
+            <div class="value" id="webappFeatureCompletion">-</div>
+        </div>
+        <div class="stat">
+            <h3>Mobile Usage</h3>
+            <div class="value" id="webappMobileUsage">-</div>
+        </div>
+        <div class="stat">
+            <h3>Export Actions</h3>
+            <div class="value" id="webappExportActions">-</div>
+        </div>
+        <div class="stat">
+            <h3>Search Usage</h3>
+            <div class="value" id="webappSearchUsage">-</div>
+        </div>
+        <div class="stat">
+            <h3>Help Interactions</h3>
+            <div class="value" id="webappHelpInteractions">-</div>
+        </div>
+    `;
+    
+    // Calculate webapp metrics
+    
+    // Active users
+    const activeUsers = new Set(events.filter(e => e.visitor_id).map(e => e.visitor_id)).size;
+    document.getElementById('webappActiveUsers').textContent = activeUsers;
+    
+    // Avg session duration
+    const sessionEnds = events.filter(e => e.event_type === 'session_end' && parseInt(e.session_duration) > 0);
+    if (sessionEnds.length > 0) {
+        const avgDuration = Math.floor(sessionEnds.reduce((sum, e) => sum + parseInt(e.session_duration), 0) / sessionEnds.length);
+        const minutes = Math.floor(avgDuration / 60);
+        const seconds = avgDuration % 60;
+        document.getElementById('webappSessionDuration').textContent = `${minutes}m ${seconds}s`;
+    } else {
+        document.getElementById('webappSessionDuration').textContent = 'N/A';
+    }
+    
+    // Error rate
+    const errorEvents = events.filter(e => e.event_type === 'error' || e.event_type === 'js_error');
+    const totalEvents = events.length;
+    const errorRate = totalEvents > 0 ? ((errorEvents.length / totalEvents) * 100).toFixed(2) : '0.00';
+    document.getElementById('webappErrorRate').textContent = `${errorRate}%`;
+    
+    // Actions per session
+    const actionEvents = events.filter(e => 
+        e.event_type === 'click' || 
+        e.event_type === 'feature_use' || 
+        e.event_type === 'form_submit' ||
+        e.event_type === 'button_click'
+    );
+    const sessions = new Set(events.filter(e => e.session_id).map(e => e.session_id)).size;
+    const actionsPerSession = sessions > 0 ? (actionEvents.length / sessions).toFixed(1) : '0.0';
+    document.getElementById('webappActionsPerSession').textContent = actionsPerSession;
+    
+    // Feature usage (unique features used)
+    const features = new Set(events.filter(e => e.feature_name).map(e => e.feature_name)).size;
+    document.getElementById('webappFeatureUsage').textContent = features > 0 ? `${features} features` : 'N/A';
+    
+    // Login events
+    const loginEvents = events.filter(e => e.event_type === 'login' || e.event_type === 'auth_login');
+    document.getElementById('webappLoginEvents').textContent = loginEvents.length;
+    
+    // Retention rate (returning users)
+    const visitors = {};
+    events.forEach(e => {
+        if (e.visitor_id) {
+            if (!visitors[e.visitor_id]) {
+                visitors[e.visitor_id] = { sessions: new Set(), isReturning: e.is_returning };
+            }
+            visitors[e.visitor_id].sessions.add(e.session_id);
+        }
+    });
+    const visitorList = Object.values(visitors);
+    const returningCount = visitorList.filter(v => v.sessions.size > 1 || v.isReturning).length;
+    const retentionRate = visitorList.length > 0 ? ((returningCount / visitorList.length) * 100).toFixed(1) : '0.0';
+    document.getElementById('webappRetentionRate').textContent = `${retentionRate}%`;
+    
+    // Avg API response time
+    const apiEvents = events.filter(e => e.event_type === 'api_call' && parseInt(e.response_time) > 0);
+    if (apiEvents.length > 0) {
+        const avgResponse = Math.floor(apiEvents.reduce((sum, e) => sum + parseInt(e.response_time), 0) / apiEvents.length);
+        document.getElementById('webappApiResponse').textContent = `${avgResponse}ms`;
+    } else {
+        document.getElementById('webappApiResponse').textContent = 'N/A';
+    }
+    
+    // Feature completion rate
+    const featureStarts = events.filter(e => e.event_type === 'feature_start').length;
+    const featureCompletes = events.filter(e => e.event_type === 'feature_complete').length;
+    const completionRate = featureStarts > 0 ? ((featureCompletes / featureStarts) * 100).toFixed(1) : '0.0';
+    document.getElementById('webappFeatureCompletion').textContent = `${completionRate}%`;
+    
+    // Mobile usage
+    const mobileEvents = events.filter(e => e.device_type === 'mobile' || e.is_mobile === 'true');
+    const mobileRate = totalEvents > 0 ? ((mobileEvents.length / totalEvents) * 100).toFixed(1) : '0.0';
+    document.getElementById('webappMobileUsage').textContent = `${mobileRate}%`;
+    
+    // Export actions
+    const exportEvents = events.filter(e => e.event_type === 'export' || e.event_type === 'download' || e.event_type === 'share');
+    document.getElementById('webappExportActions').textContent = exportEvents.length;
+    
+    // Search usage
+    const searchEvents = events.filter(e => e.event_type === 'search' || e.event_type === 'filter');
+    document.getElementById('webappSearchUsage').textContent = searchEvents.length;
+    
+    // Help interactions
+    const helpEvents = events.filter(e => e.event_type === 'help' || e.event_type === 'support' || e.event_type === 'tooltip');
+    document.getElementById('webappHelpInteractions').textContent = helpEvents.length;
 }

@@ -39,8 +39,26 @@ function selectProject(projectId, name, type) {
     const trigger = document.getElementById('projectTrigger');
     trigger.removeAttribute('style');
     trigger.className = 'dropdown-trigger dropdown-input';
-    trigger.innerHTML = `<span>${name} (${type})</span> <span>▼</span>`;
+    trigger.innerHTML = `<span>${name} (${type})</span> <i data-lucide="chevron-down"></i>`;
     document.getElementById('projectMenu').classList.add('hidden');
+    
+    // Update project type indicator
+    const indicator = document.getElementById('projectTypeIndicator');
+    indicator.style.display = 'inline-block';
+    indicator.className = `project-type-badge ${type}`;
+    
+    const typeLabels = {
+        'landing': '<i data-lucide="target"></i> Landing Page',
+        'multipage': '<i data-lucide="file-text"></i> Multi-Page Site',
+        'webapp': '<i data-lucide="zap"></i> Web Application'
+    };
+    indicator.innerHTML = typeLabels[type] || type;
+    
+    // Initialize Lucide icons
+    if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+    }
+    
     loadData();
 }
 
