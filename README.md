@@ -1,32 +1,30 @@
-# Analytics Platform
+# STATS//DS
 
-Privacy-focused event tracking for landing pages.
+Zero-dependency event tracker and ultra-condensed DENSE//DS analytics console hosted at [stats.vberkoz.com](https://stats.vberkoz.com) (dashboard at `/app`).
+
+Repository: [github.com/vberkoz/stats](https://github.com/vberkoz/stats)
 
 ## Deploy
 
 ```bash
-chmod +x deploy.sh
-./deploy.sh
+./deploy.sh            # infra + backend + frontend + smoke checks
+./deploy.sh --infra    # CloudFormation stack (stats)
+./deploy.sh --backend  # Package and update Lambda functions
+./deploy.sh --frontend # Generate dashboard/config.js, sync S3, invalidate CloudFront
 ```
 
-## Usage
-
-After deployment, update `landing/index.html` with the API URL from stack outputs, then redeploy:
-
-```bash
-aws s3 sync landing/ s3://BUCKET_NAME/ --profile basil
-```
-
-Embed tracking script in your landing pages:
+## Embed
 
 ```html
-<script src="https://analytics.vberkoz.com/track.js"></script>
+<script src="https://stats.vberkoz.com/track.js" data-project="your-project-id" defer></script>
 ```
+
+Optional `data-source`: `landing` (default), `multipage`, or `webapp`.
 
 ## Architecture
 
-- **API Gateway** → POST /event, GET /query, GET/POST/DELETE /projects
-- **Lambda (Node.js)** → Event collector, query handler, projects manager
-- **DynamoDB** → Event storage (PK: project_id#date, SK: timestamp)
-- **S3 + CloudFront** → Landing page + tracking script + dashboard
-- **Cognito** → User authentication
+- **CloudFront + S3 (OAC)** → Serves `/` (`landing/`), `/src/*` (DENSE//DS), `/app` (`dashboard/`), and proxies `/api/*` to API Gateway
+- **API Gateway HTTP API + Cognito JWT Authorizer** → Public `POST /api/event`; authenticated `GET /api/query`, `GET/POST /api/projects`, `DELETE /api/projects/{projectId}`
+- **Lambda (`nodejs24.x`)** → `stats-collector`, `stats-query`, `stats-projects`
+- **DynamoDB (`analytics-data`)** → Single-table storage (`PK`/`SK` + `GSI1` on `GSI1PK`/`GSI1SK`)
+- **Cognito (`analytics-users`)** → User pool authentication for `/app`

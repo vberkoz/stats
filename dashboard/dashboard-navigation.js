@@ -1,359 +1,226 @@
-// Navigation Path Analysis - UX Optimization
-// Analyzes user navigation patterns to identify common paths, drop-off points, and UX issues
+function setNavPanelVisible(id, visible) {
+  const el = document.getElementById(id);
+  if (el) el.style.display = visible ? '' : 'none';
+}
 
 function renderNavigationAnalysis(events) {
-    if (selectedProjectType === 'landing') {
-        // Hide navigation analysis for landing pages
-        document.getElementById('navigationPathsTable').parentElement.style.display = 'none';
-        document.getElementById('pathFlowChart').parentElement.style.display = 'none';
-        document.getElementById('dropOffPointsTable').parentElement.parentElement.style.display = 'none';
-        document.getElementById('backButtonChart').parentElement.style.display = 'none';
-        return;
-    }
-    
-    if (selectedProjectType === 'webapp') {
-        // Show only specific navigation widgets for webapp
-        document.getElementById('navigationPathsTable').parentElement.style.display = 'block';
-        document.getElementById('pathFlowChart').parentElement.style.display = 'block';
-        document.getElementById('dropOffPointsTable').parentElement.parentElement.style.display = 'block';
-        document.getElementById('backButtonChart').parentElement.style.display = 'none';
-        
-        renderNavigationPaths(events);
-        renderPathFlow(events);
-        renderDropOffPoints(events);
-        return;
-    }
-    
-    // Show all navigation analysis for multipage projects
-    document.getElementById('navigationPathsTable').parentElement.style.display = 'block';
-    document.getElementById('pathFlowChart').parentElement.style.display = 'block';
-    document.getElementById('dropOffPointsTable').parentElement.parentElement.style.display = 'block';
-    document.getElementById('backButtonChart').parentElement.style.display = 'block';
-    
+  const section = document.getElementById('navigationSection');
+  if (selectedProjectType === 'landing') {
+    if (section) section.style.display = 'none';
+    return;
+  }
+  if (section) section.style.display = '';
+
+  if (selectedProjectType === 'webapp') {
+    setNavPanelVisible('panel-navigationPaths', true);
+    setNavPanelVisible('panel-pathFlow', true);
+    setNavPanelVisible('panel-dropOffPoints', true);
+    setNavPanelVisible('panel-backButton', false);
     renderNavigationPaths(events);
     renderPathFlow(events);
     renderDropOffPoints(events);
-    renderBackButtonUsage(events);
+    return;
+  }
+
+  setNavPanelVisible('panel-navigationPaths', true);
+  setNavPanelVisible('panel-pathFlow', true);
+  setNavPanelVisible('panel-dropOffPoints', true);
+  setNavPanelVisible('panel-backButton', true);
+  renderNavigationPaths(events);
+  renderPathFlow(events);
+  renderDropOffPoints(events);
+  renderBackButtonUsage(events);
 }
 
 function renderNavigationPaths(events) {
-    const container = document.getElementById('navigationPathsTable');
-    if (!container) return;
+  const container = document.getElementById('navigationPathsTable');
+  if (!container) return;
 
-    // Group events by session to build paths
-    const sessions = {};
-    events.filter(e => e.event_type === 'pageview').forEach(e => {
-        if (!e.session_id) return;
-        if (!sessions[e.session_id]) {
-            sessions[e.session_id] = [];
-        }
-        sessions[e.session_id].push({
-            path: e.path,
-            timestamp: parseInt(e.sk),
-            prev_path: e.prev_path
-        });
-    });
+  const sessions = {};
+  events.filter(e => e.event_type === 'pageview').forEach(e => {
+    if (!e.session_id) return;
+    if (!sessions[e.session_id]) sessions[e.session_id] = [];
+    sessions[e.session_id].push({ path: e.path, timestamp: parseInt(e.sk, 10) });
+  });
 
-    // Sort events within each session by timestamp
-    Object.keys(sessions).forEach(sid => {
-        sessions[sid].sort((a, b) => a.timestamp - b.timestamp);
-    });
+  const pathSequences = {};
+  Object.values(sessions).forEach(session => {
+    session.sort((a, b) => a.timestamp - b.timestamp);
+    if (session.length < 2) return;
+    const seq = session.slice(0, 5).map(p => p.path).join(' → ');
+    pathSequences[seq] = (pathSequences[seq] || 0) + 1;
+  });
 
-    // Build path sequences (limit to first 5 pages per session for common patterns)
-    const pathSequences = {};
-    Object.values(sessions).forEach(session => {
-        if (session.length < 2) return; // Need at least 2 pages for a path
-        const sequence = session.slice(0, 5).map(p => p.path).join(' → ');
-        pathSequences[sequence] = (pathSequences[sequence] || 0) + 1;
-    });
+  const sorted = Object.entries(pathSequences).sort((a, b) => b[1] - a[1]).slice(0, 20);
+  if (!sorted.length) {
+    container.innerHTML = '<div class="empty-state">No navigation paths found.</div>';
+    return;
+  }
 
-    // Sort by frequency
-    const sortedPaths = Object.entries(pathSequences)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 20);
-
-    if (sortedPaths.length === 0) {
-        container.innerHTML = '<div class="empty-state">No navigation paths found</div>';
-        return;
-    }
-
-    const totalSessions = Object.keys(sessions).length;
-    const html = `
-        <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Navigation Path</th>
-                        <th>Sessions</th>
-                        <th>% of Total</th>
-                        <th>Avg Steps</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${sortedPaths.map(([path, count]) => {
-                        const steps = path.split(' → ').length;
-                        const percentage = ((count / totalSessions) * 100).toFixed(1);
-                        return `
-                            <tr>
-                                <td class="path-cell">${escapeHtml(path)}</td>
-                                <td>${count}</td>
-                                <td>${percentage}%</td>
-                                <td>${steps}</td>
-                            </tr>
-                        `;
-                    }).join('')}
-                </tbody>
-            </table>
-        </div>
-    `;
-    container.innerHTML = html;
+  const totalSessions = Object.keys(sessions).length || 1;
+  container.innerHTML = `
+    <table class="dt" data-density="compact">
+      <thead><tr><th>Navigation Path</th><th class="r">Sessions</th><th class="r">Share</th><th class="r">Steps</th></tr></thead>
+      <tbody>
+        ${sorted.map(([path, count]) => `
+          <tr>
+            <td class="m">${escapeHtml(path)}</td>
+            <td class="r m">${count}</td>
+            <td class="r m">${((count / totalSessions) * 100).toFixed(1)}%</td>
+            <td class="r m">${path.split(' → ').length}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
 }
 
 function renderPathFlow(events) {
-    const container = document.getElementById('pathFlowChart');
-    if (!container) return;
+  const container = document.getElementById('pathFlowChart');
+  if (!container) return;
 
-    // Build page transitions (from -> to)
-    const transitions = {};
-    const pageViews = events.filter(e => e.event_type === 'pageview' && e.prev_path);
-    
-    pageViews.forEach(e => {
-        const from = e.prev_path || '(entry)';
-        const to = e.path;
-        const key = `${from}|||${to}`;
-        transitions[key] = (transitions[key] || 0) + 1;
-    });
+  const transitions = {};
+  events.filter(e => e.event_type === 'pageview' && e.prev_path).forEach(e => {
+    const k = `${e.prev_path}|||${e.path}`;
+    transitions[k] = (transitions[k] || 0) + 1;
+  });
 
-    // Get top transitions
-    const sortedTransitions = Object.entries(transitions)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 15);
+  const sorted = Object.entries(transitions).sort((a, b) => b[1] - a[1]).slice(0, 15);
+  if (!sorted.length) {
+    container.innerHTML = '<div class="empty-state">No path flow data available.</div>';
+    return;
+  }
 
-    if (sortedTransitions.length === 0) {
-        container.innerHTML = '<div class="empty-state">No path flow data available</div>';
-        return;
-    }
-
-    // Build Sankey-style visualization data
-    const nodes = new Set();
-    sortedTransitions.forEach(([key]) => {
+  const maxFlow = sorted[0][1] || 1;
+  container.innerHTML = `
+    <div class="flow-list">
+      ${sorted.map(([key, count]) => {
         const [from, to] = key.split('|||');
-        nodes.add(from);
-        nodes.add(to);
-    });
-
-    const nodeList = Array.from(nodes);
-    const maxFlow = sortedTransitions[0][1];
-
-    const html = `
-        <div class="flow-chart">
-            <div class="flow-header">
-                <span>From Page</span>
-                <span>Flow</span>
-                <span>To Page</span>
-                <span>Users</span>
-            </div>
-            ${sortedTransitions.map(([key, count]) => {
-                const [from, to] = key.split('|||');
-                const width = Math.max(20, (count / maxFlow) * 100);
-                return `
-                    <div class="flow-row">
-                        <div class="flow-from">${escapeHtml(from)}</div>
-                        <div class="flow-bar-container">
-                            <div class="flow-bar" style="width: ${width}%"></div>
-                        </div>
-                        <div class="flow-to">${escapeHtml(to)}</div>
-                        <div class="flow-count">${count}</div>
-                    </div>
-                `;
-            }).join('')}
-        </div>
-    `;
-    container.innerHTML = html;
+        const pct = Math.max(8, (count / maxFlow) * 100).toFixed(1);
+        return `
+          <div class="flow-row">
+            <span class="flow-path" title="${escapeHtml(from)}">${escapeHtml(from)}</span>
+            <div class="meter" style="--v:${pct}%"><span></span></div>
+            <span class="flow-path" title="${escapeHtml(to)}">${escapeHtml(to)}</span>
+            <span class="flow-cnt">${count}</span>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
 }
 
 function renderDropOffPoints(events) {
-    const container = document.getElementById('dropOffPointsTable');
-    if (!container) return;
+  const container = document.getElementById('dropOffPointsTable');
+  if (!container) return;
 
-    // Analyze where users exit (last page in session)
-    const sessions = {};
-    events.filter(e => e.event_type === 'pageview').forEach(e => {
-        if (!e.session_id) return;
-        if (!sessions[e.session_id]) {
-            sessions[e.session_id] = [];
-        }
-        sessions[e.session_id].push({
-            path: e.path,
-            timestamp: parseInt(e.sk)
-        });
-    });
+  const sessions = {};
+  events.filter(e => e.event_type === 'pageview').forEach(e => {
+    if (!e.session_id) return;
+    if (!sessions[e.session_id]) sessions[e.session_id] = [];
+    sessions[e.session_id].push({ path: e.path, timestamp: parseInt(e.sk, 10) });
+  });
 
-    // Find exit pages (last page in each session)
-    const exitPages = {};
-    const pageDepths = {};
-    
-    Object.values(sessions).forEach(session => {
-        if (session.length === 0) return;
-        session.sort((a, b) => a.timestamp - b.timestamp);
-        const exitPage = session[session.length - 1].path;
-        exitPages[exitPage] = (exitPages[exitPage] || 0) + 1;
-        
-        // Track average depth before exit
-        if (!pageDepths[exitPage]) {
-            pageDepths[exitPage] = [];
-        }
-        pageDepths[exitPage].push(session.length);
-    });
+  const exitPages = {};
+  const pageDepths = {};
+  Object.values(sessions).forEach(session => {
+    if (!session.length) return;
+    session.sort((a, b) => a.timestamp - b.timestamp);
+    const exitPage = session[session.length - 1].path;
+    exitPages[exitPage] = (exitPages[exitPage] || 0) + 1;
+    if (!pageDepths[exitPage]) pageDepths[exitPage] = [];
+    pageDepths[exitPage].push(session.length);
+  });
 
-    // Calculate exit rate per page
-    const pageViews = {};
-    events.filter(e => e.event_type === 'pageview').forEach(e => {
-        pageViews[e.path] = (pageViews[e.path] || 0) + 1;
-    });
+  const pageViews = {};
+  events.filter(e => e.event_type === 'pageview').forEach(e => {
+    pageViews[e.path] = (pageViews[e.path] || 0) + 1;
+  });
 
-    const exitData = Object.entries(exitPages).map(([path, exits]) => {
-        const views = pageViews[path] || exits;
-        const exitRate = (exits / views) * 100;
-        const avgDepth = pageDepths[path].reduce((a, b) => a + b, 0) / pageDepths[path].length;
-        return { path, exits, views, exitRate, avgDepth };
-    });
+  const sorted = Object.entries(exitPages).map(([path, exits]) => {
+    const views = pageViews[path] || exits;
+    const exitRate = (exits / views) * 100;
+    const avgDepth = pageDepths[path].reduce((a, b) => a + b, 0) / pageDepths[path].length;
+    return { path, exits, views, exitRate, avgDepth };
+  }).sort((a, b) => b.exitRate - a.exitRate).slice(0, 15);
 
-    // Sort by exit rate (highest concern)
-    const sortedExits = exitData.sort((a, b) => b.exitRate - a.exitRate).slice(0, 15);
+  if (!sorted.length) {
+    container.innerHTML = '<div class="empty-state">No drop-off data available.</div>';
+    return;
+  }
 
-    if (sortedExits.length === 0) {
-        container.innerHTML = '<div class="empty-state">No drop-off data available</div>';
-        return;
-    }
-
-    const html = `
-        <div class="table-wrapper">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Page</th>
-                        <th>Exits</th>
-                        <th>Views</th>
-                        <th>Exit Rate</th>
-                        <th>Avg Depth</th>
-                        <th>Concern</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    ${sortedExits.map(item => {
-                        const concern = item.exitRate > 70 ? 'High' : item.exitRate > 40 ? 'Medium' : 'Low';
-                        const concernClass = concern.toLowerCase();
-                        return `
-                            <tr>
-                                <td>${escapeHtml(item.path)}</td>
-                                <td>${item.exits}</td>
-                                <td>${item.views}</td>
-                                <td>${item.exitRate.toFixed(1)}%</td>
-                                <td>${item.avgDepth.toFixed(1)}</td>
-                                <td><span class="concern-badge ${concernClass}">${concern}</span></td>
-                            </tr>
-                        `;
-                    }).join('')}
-                </tbody>
-            </table>
-        </div>
-    `;
-    container.innerHTML = html;
+  container.innerHTML = `
+    <table class="dt" data-density="compact">
+      <thead><tr><th>Page</th><th class="r">Exits</th><th class="r">Views</th><th class="r">Exit Rate</th><th class="r">Depth</th><th class="r">Risk</th></tr></thead>
+      <tbody>
+        ${sorted.map(item => {
+          const badge = item.exitRate > 70 ? ['b-er', 'High'] : item.exitRate > 40 ? ['b-wn', 'Med'] : ['b-ok', 'Low'];
+          return `
+            <tr>
+              <td class="m">${escapeHtml(item.path)}</td>
+              <td class="r m">${item.exits}</td>
+              <td class="r m">${item.views}</td>
+              <td class="r m">${item.exitRate.toFixed(1)}%</td>
+              <td class="r m">${item.avgDepth.toFixed(1)}</td>
+              <td class="r"><span class="badge ${badge[0]}">${badge[1]}</span></td>
+            </tr>
+          `;
+        }).join('')}
+      </tbody>
+    </table>
+  `;
 }
 
 function renderBackButtonUsage(events) {
-    const container = document.getElementById('backButtonChart');
-    if (!container) return;
+  const container = document.getElementById('backButtonChart');
+  if (!container) return;
 
-    // Detect back button usage by analyzing navigation patterns
-    // Back button is indicated when prev_path matches a recent page in the journey
-    const sessions = {};
-    events.filter(e => e.event_type === 'pageview').forEach(e => {
-        if (!e.session_id) return;
-        if (!sessions[e.session_id]) {
-            sessions[e.session_id] = [];
-        }
-        sessions[e.session_id].push({
-            path: e.path,
-            prev_path: e.prev_path,
-            timestamp: parseInt(e.sk)
-        });
+  const sessions = {};
+  events.filter(e => e.event_type === 'pageview').forEach(e => {
+    if (!e.session_id) return;
+    if (!sessions[e.session_id]) sessions[e.session_id] = [];
+    sessions[e.session_id].push({ path: e.path, timestamp: parseInt(e.sk, 10) });
+  });
+
+  let totalNavs = 0;
+  let backCount = 0;
+  const backPages = {};
+  Object.values(sessions).forEach(session => {
+    session.sort((a, b) => a.timestamp - b.timestamp);
+    const history = [];
+    session.forEach((p, idx) => {
+      if (idx === 0) { history.push(p.path); return; }
+      totalNavs++;
+      const prevIdx = history.lastIndexOf(p.path);
+      if (prevIdx !== -1 && prevIdx < history.length - 1) {
+        backCount++;
+        backPages[p.path] = (backPages[p.path] || 0) + 1;
+      }
+      history.push(p.path);
     });
+  });
 
-    let totalNavigations = 0;
-    let backButtonCount = 0;
-    const backPages = {};
+  const backRate = totalNavs > 0 ? ((backCount / totalNavs) * 100).toFixed(1) : '0.0';
+  const sorted = Object.entries(backPages).sort((a, b) => b[1] - a[1]).slice(0, 10);
 
-    Object.values(sessions).forEach(session => {
-        session.sort((a, b) => a.timestamp - b.timestamp);
-        const history = [];
-        
-        session.forEach((page, idx) => {
-            if (idx === 0) {
-                history.push(page.path);
-                return;
-            }
-            
-            totalNavigations++;
-            
-            // Check if current page was visited before (back button indicator)
-            const prevIndex = history.lastIndexOf(page.path);
-            if (prevIndex !== -1 && prevIndex < history.length - 1) {
-                backButtonCount++;
-                backPages[page.path] = (backPages[page.path] || 0) + 1;
-            }
-            
-            history.push(page.path);
-        });
-    });
-
-    const backRate = totalNavigations > 0 ? ((backButtonCount / totalNavigations) * 100).toFixed(1) : '0.0';
-    
-    // Top pages where users go back
-    const sortedBackPages = Object.entries(backPages)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 10);
-
-    const html = `
-        <div class="metric-summary">
-            <div class="metric-item">
-                <div class="metric-label">Back Button Rate</div>
-                <div class="metric-value">${backRate}%</div>
-                <div class="metric-detail">${backButtonCount} of ${totalNavigations} navigations</div>
-            </div>
-        </div>
-        ${sortedBackPages.length > 0 ? `
-            <div class="table-wrapper">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Page Users Return From</th>
-                            <th>Back Button Uses</th>
-                            <th>% of Total</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${sortedBackPages.map(([path, count]) => {
-                            const percentage = ((count / backButtonCount) * 100).toFixed(1);
-                            return `
-                                <tr>
-                                    <td>${escapeHtml(path)}</td>
-                                    <td>${count}</td>
-                                    <td>${percentage}%</td>
-                                </tr>
-                            `;
-                        }).join('')}
-                    </tbody>
-                </table>
-            </div>
-        ` : '<div class="empty-state">No back button usage detected</div>'}
-    `;
-    container.innerHTML = html;
-}
-
-function escapeHtml(text) {
-    const div = document.createElement('div');
-    div.textContent = text;
-    return div.innerHTML;
+  container.innerHTML = `
+    <div class="panel-body-pad" style="border-bottom:1px solid var(--ln);display:flex;justify-content:space-between;align-items:center;">
+      <span class="t-label">Back Button Rate</span>
+      <span class="mono" style="font-weight:600;">${backRate}% (${backCount}/${totalNavs})</span>
+    </div>
+    ${sorted.length ? `
+      <table class="dt" data-density="compact">
+        <thead><tr><th>Page</th><th class="r">Returns</th><th class="r">Share</th></tr></thead>
+        <tbody>
+          ${sorted.map(([path, count]) => `
+            <tr>
+              <td class="m">${escapeHtml(path)}</td>
+              <td class="r m">${count}</td>
+              <td class="r m">${((count / (backCount || 1)) * 100).toFixed(1)}%</td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    ` : '<div class="empty-state">No back button usage detected.</div>'}
+  `;
 }

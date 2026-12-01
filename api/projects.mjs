@@ -3,10 +3,21 @@ import { DynamoDBClient, QueryCommand, PutItemCommand, DeleteItemCommand } from 
 const client = new DynamoDBClient({});
 const tableName = process.env.TABLE_NAME;
 
-function parseJwt(token) {
-  const base64Url = token.split('.')[1];
-  const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-  return JSON.parse(Buffer.from(base64, 'base64').toString());
+function getUserId(event) {
+  const jwtSub = event.requestContext?.authorizer?.jwt?.claims?.sub
+    || event.requestContext?.authorizer?.claims?.sub;
+  if (jwtSub) return jwtSub;
+
+  const auth = event.headers?.authorization || event.headers?.Authorization || '';
+  const token = auth.replace(/^Bearer\s+/i, '');
+  if (!token || !token.includes('.')) return null;
+  try {
+    const base64Url = token.split('.')[1];
+    const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(Buffer.from(base64, 'base64').toString()).sub || null;
+  } catch {
+    return null;
+  }
 }
 
 export const handler = async (event) => {
@@ -14,22 +25,18 @@ export const handler = async (event) => {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type,Authorization',
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
   };
 
-  const token = event.headers?.Authorization?.replace('Bearer ', '');
-  if (!token) {
+  const userId = getUserId(event);
+  if (!userId) {
     return { statusCode: 401, headers, body: JSON.stringify({ error: 'Unauthorized' }) };
   }
 
-  let userId;
-  try {
-    const payload = parseJwt(token);
-    userId = payload.sub;
-  } catch {
-    return { statusCode: 401, headers, body: JSON.stringify({ error: 'Invalid token' }) };
-  }
+  const method = event.requestContext?.http?.method || event.httpMethod;
 
-  if (event.httpMethod === 'GET') {
+  if (method === 'GET') {
     const result = await client.send(new QueryCommand({
       TableName: tableName,
       KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
@@ -48,11 +55,20 @@ export const handler = async (event) => {
     return { statusCode: 200, headers, body: JSON.stringify({ projects }) };
   }
 
-  if (event.httpMethod === 'POST') {
-    const { projectId, name, type } = JSON.parse(event.body);
+  if (method === 'POST') {
+    let payload;
+    try {
+      const raw = event.isBase64Encoded
+        ? Buffer.from(event.body || '', 'base64').toString('utf8')
+        : (event.body || '');
+      payload = JSON.parse(raw);
+    } catch {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid JSON' }) };
+    }
 
-    if (!type || !['landing', 'multipage', 'webapp'].includes(type)) {
-      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Project type required: landing, multipage, or webapp' }) };
+    const { projectId, name, type } = payload || {};
+    if (!projectId || !name || !type || !['landing', 'multipage', 'webapp'].includes(type)) {
+      return { statusCode: 400, headers, body: JSON.stringify({ error: 'projectId, name, and type (landing|multipage|webapp) required' }) };
     }
 
     await client.send(new PutItemCommand({
@@ -68,13 +84,12 @@ export const handler = async (event) => {
     return { statusCode: 201, headers, body: JSON.stringify({ projectId, name, type }) };
   }
 
-  if (event.httpMethod === 'DELETE') {
+  if (method === 'DELETE') {
     const projectId = event.pathParameters?.projectId;
     if (!projectId) {
       return { statusCode: 400, headers, body: JSON.stringify({ error: 'Project ID required' }) };
     }
 
-    // Delete project metadata
     await client.send(new DeleteItemCommand({
       TableName: tableName,
       Key: {
@@ -83,7 +98,6 @@ export const handler = async (event) => {
       },
     }));
 
-    // Delete analytics events - query all dates
     let lastKey;
     do {
       const result = await client.send(new QueryCommand({

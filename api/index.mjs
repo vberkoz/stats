@@ -8,13 +8,28 @@ export const handler = async (event) => {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'POST,OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type',
+    'Cache-Control': 'no-store',
   };
 
-  const body = JSON.parse(event.body);
-  const country = event.headers?.['CloudFront-Viewer-Country'] || 'XX';
-  const date = new Date(body.timestamp).toISOString().split('T')[0];
+  let body;
+  try {
+    const raw = event.isBase64Encoded
+      ? Buffer.from(event.body || '', 'base64').toString('utf8')
+      : (event.body || '');
+    body = JSON.parse(raw);
+  } catch {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid JSON' }) };
+  }
+
+  if (!body || typeof body.project_id !== 'string' || !body.project_id || typeof body.event_type !== 'string' || !body.event_type) {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: 'project_id and event_type required' }) };
+  }
+
+  const ts = Number(body.timestamp) || Date.now();
+  const country = event.headers?.['cloudfront-viewer-country'] || event.headers?.['CloudFront-Viewer-Country'] || 'XX';
+  const date = new Date(ts).toISOString().split('T')[0];
   const PK = `PROJECT#${body.project_id}`;
-  const SK = `EVENT#${date}#${body.timestamp}`;
+  const SK = `EVENT#${date}#${ts}`;
 
   await client.send(new PutItemCommand({
     TableName: tableName,
@@ -22,14 +37,14 @@ export const handler = async (event) => {
       PK: { S: PK },
       SK: { S: SK },
       GSI1PK: { S: `PROJECT#${body.project_id}#${date}` },
-      GSI1SK: { S: `${body.timestamp}` },
+      GSI1SK: { S: `${ts}` },
       event_type: { S: body.event_type },
-      path: { S: body.path },
+      path: { S: body.path || '/' },
       referrer: { S: body.referrer || '' },
-      screen: { S: body.screen },
+      screen: { S: body.screen || '' },
       session_id: { S: body.session_id || '' },
       visitor_id: { S: body.visitor_id || '' },
-      is_returning: { BOOL: body.is_returning || false },
+      is_returning: { BOOL: Boolean(body.is_returning) },
       journey_depth: { N: String(body.journey_depth || 0) },
       prev_path: { S: body.prev_path || '' },
       pages_visited: { N: String(body.pages_visited || 0) },
@@ -45,7 +60,7 @@ export const handler = async (event) => {
       language: { S: body.language || '' },
       search_query: { S: body.search_query || '' },
       search_results_count: { N: String(body.search_results_count || 0) },
-      is_entry: { BOOL: body.is_entry || false },
+      is_entry: { BOOL: Boolean(body.is_entry) },
       total_time: { N: String(body.total_time || 0) },
       active_time: { N: String(body.active_time || 0) },
       engagement_rate: { N: String(body.engagement_rate || 0) },

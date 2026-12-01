@@ -33,7 +33,7 @@
   const script = document.currentScript;
   const PROJECT_ID = script.getAttribute('data-project');
   const SOURCE_TYPE = script.getAttribute('data-source') || 'landing';
-  const API_URL = 'https://5sz981rz6d.execute-api.us-east-1.amazonaws.com/prod/event';
+  const API_URL = 'https://stats.vberkoz.com/api/event';
 
   const SESSION_KEY = '_aq_sid';
   const JOURNEY_KEY = '_aq_journey';
