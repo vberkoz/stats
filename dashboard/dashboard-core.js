@@ -4,6 +4,7 @@ let selectedProjectName = '';
 let selectedProjectType = 'landing';
 let selectedChartMetric = 'events';
 let loadedEvents = [];
+let eventsTable = null;
 
 function escapeHtml(text) {
   const div = document.createElement('div');
@@ -67,15 +68,14 @@ function setDateRangeDays(days) {
   const endEl = document.getElementById('endDate');
   if (startEl) startEl.value = start.toISOString().split('T')[0];
   if (endEl) endEl.value = end.toISOString().split('T')[0];
-  document.querySelectorAll('[data-range]').forEach(b => {
-    b.setAttribute('aria-pressed', String(Number(b.dataset.range) === days));
+  document.querySelectorAll('#dateRangeSeg button[value]').forEach(b => {
+    b.setAttribute('aria-pressed', String(Number(b.value) === days));
   });
 }
 
 function initAuthHandlers() {
-  document.getElementById('auth-mode-tabs')?.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-mode]');
-    if (btn) setAuthMode(btn.dataset.mode);
+  document.getElementById('auth-mode-tabs')?.addEventListener('seg', (e) => {
+    if (e.detail) setAuthMode(e.detail);
   });
 
   document.getElementById('form-login')?.addEventListener('submit', async (e) => {
@@ -174,7 +174,7 @@ async function loadData() {
   showDashError('');
 
   document.querySelectorAll('.dashboard-section').forEach(s => { s.style.display = ''; });
-  document.getElementById('eventsTable').innerHTML = '<div class="empty-state">Loading events…</div>';
+  if (eventsTable) eventsTable.setData([]);
 
   try {
     const res = await authFetch(`${API_URL}/query?project_id=${encodeURIComponent(selectedProject)}&start=${encodeURIComponent(startDate)}&end=${encodeURIComponent(endDate)}`);
@@ -191,86 +191,87 @@ async function loadData() {
     try { renderEventsTable(loadedEvents); } catch (e) { console.error(e); }
   } catch (err) {
     showDashError(`Failed to load analytics: ${err.message}`);
-    document.getElementById('eventsTable').innerHTML = `<div class="empty-state">${escapeHtml(err.message)}</div>`;
+    if (eventsTable) eventsTable.setData([]);
+  }
+}
+
+function updateRecentEventsCount() {
+  const countBadge = document.getElementById('recentEventsCount');
+  if (countBadge && eventsTable) {
+    countBadge.textContent = String(eventsTable.view().length);
   }
 }
 
 function renderEventsTable(events) {
-  const container = document.getElementById('eventsTable');
-  const countBadge = document.getElementById('recentEventsCount');
-  const filterVal = (document.getElementById('recentEventsFilter')?.value || '').trim().toLowerCase();
-
-  const filtered = filterVal
-    ? events.filter(e => [e.event_type, e.path, e.utm_source, e.utm_campaign, e.screen, e.country].some(v => String(v || '').toLowerCase().includes(filterVal)))
-    : events;
-
-  if (countBadge) countBadge.textContent = String(filtered.length);
-
-  if (filtered.length === 0) {
-    container.innerHTML = '<div class="empty-state">No events found for this date range.</div>';
-    return;
-  }
-
-  const sorted = [...filtered].sort((a, b) => parseInt(b.sk, 10) - parseInt(a.sk, 10));
-  const perPage = 25;
-  let currentPage = 1;
-
-  function draw() {
-    const start = (currentPage - 1) * perPage;
-    const page = sorted.slice(start, start + perPage);
-    const totalPages = Math.max(1, Math.ceil(sorted.length / perPage));
-    container.innerHTML = `
-      <div class="tbl-wrap" data-density="compact">
-        <table class="dt">
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Event</th>
-              <th>Path</th>
-              <th>Source</th>
-              <th>Country</th>
-              <th>Screen</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${page.map(e => `
-              <tr>
-                <td class="m t-mid">${escapeHtml(new Date(parseInt(e.sk, 10)).toLocaleString())}</td>
-                <td><span class="badge b-ac">${escapeHtml(e.event_type)}</span></td>
-                <td class="m">${escapeHtml(e.path)}</td>
-                <td class="m t-mid">${escapeHtml(e.utm_source ? `${e.utm_source}/${e.utm_medium}` : '-')}</td>
-                <td class="m">${escapeHtml(e.country || 'XX')}</td>
-                <td class="m t-mid">${escapeHtml(e.screen || '-')}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      </div>
-      <div class="pagination">
-        <button type="button" class="btn btn-xs" id="ev-prev" ${currentPage === 1 ? 'disabled' : ''}>Prev</button>
-        <span>Page ${currentPage} / ${totalPages}</span>
-        <button type="button" class="btn btn-xs" id="ev-next" ${currentPage === totalPages ? 'disabled' : ''}>Next</button>
-      </div>
-    `;
-    container.querySelector('#ev-prev')?.addEventListener('click', () => { currentPage--; draw(); });
-    container.querySelector('#ev-next')?.addEventListener('click', () => { currentPage++; draw(); });
-  }
-  draw();
+  if (!eventsTable) return;
+  eventsTable.setData(events);
+  updateRecentEventsCount();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   setDateRangeDays(7);
   initAuthHandlers();
 
+  eventsTable = new DS.DataTable('#eventsTableShell', {
+    key: 'sk',
+    data: [],
+    pageSize: 25,
+    sort: { key: 'sk', dir: 'descending' },
+    search: (r) => [r.event_type, r.path, r.utm_source, r.utm_campaign, r.screen, r.country].join(' '),
+    cols: [
+      {
+        key: 'sk',
+        label: 'Time',
+        head: true,
+        mono: true,
+        type: 'num',
+        sv: (r) => parseInt(r.sk, 10) || 0,
+        render: (r) => `<span class="t-mid">${DS.esc(new Date(parseInt(r.sk, 10)).toLocaleString())}</span>`,
+      },
+      {
+        key: 'event_type',
+        label: 'Event',
+        render: (r) => `<span class="badge b-ac">${DS.esc(r.event_type)}</span>`,
+      },
+      {
+        key: 'path',
+        label: 'Path',
+        mono: true,
+        render: (r) => DS.esc(r.path),
+      },
+      {
+        key: 'source',
+        label: 'Source',
+        mono: true,
+        sv: (r) => (r.utm_source ? `${r.utm_source}/${r.utm_medium}` : '-'),
+        render: (r) => `<span class="t-mid">${DS.esc(r.utm_source ? `${r.utm_source}/${r.utm_medium}` : '-')}</span>`,
+      },
+      {
+        key: 'country',
+        label: 'Country',
+        mono: true,
+        sv: (r) => r.country || 'XX',
+        render: (r) => DS.esc(r.country || 'XX'),
+      },
+      {
+        key: 'screen',
+        label: 'Screen',
+        mono: true,
+        sv: (r) => r.screen || '-',
+        render: (r) => `<span class="t-mid">${DS.esc(r.screen || '-')}</span>`,
+      },
+    ],
+  });
+
+  DS.columnMenu(DS.$('#events-cols-menu'), eventsTable);
+
   document.getElementById('btn-logout')?.addEventListener('click', () => logout(true));
   document.getElementById('btn-refresh')?.addEventListener('click', () => loadData());
   document.getElementById('btn-retry')?.addEventListener('click', () => loadData());
 
-  document.querySelectorAll('[data-range]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      setDateRangeDays(Number(btn.dataset.range));
-      loadData();
-    });
+  document.getElementById('dateRangeSeg')?.addEventListener('seg', (e) => {
+    setDateRangeDays(Number(e.detail));
+    loadData();
   });
 
   document.getElementById('chartMetricSelect')?.addEventListener('change', (e) => {
@@ -278,8 +279,19 @@ document.addEventListener('DOMContentLoaded', () => {
     renderChart();
   });
 
-  document.getElementById('recentEventsFilter')?.addEventListener('input', () => {
-    renderEventsTable(loadedEvents);
+  document.getElementById('recentEventsFilter')?.addEventListener('input', DS.debounce((e) => {
+    if (!eventsTable) return;
+    eventsTable.search(e.target.value.trim().toLowerCase());
+    updateRecentEventsCount();
+  }, 120));
+
+  document.getElementById('btn-export-events')?.addEventListener('click', () => {
+    if (!eventsTable) return;
+    const rows = eventsTable.view();
+    const csv = DS.toCSV(rows, eventsTable.cols);
+    const slug = (selectedProject || 'events').replace(/[^a-zA-Z0-9_-]/g, '_');
+    DS.download(`${slug}-events.csv`, csv, 'text/csv;charset=utf-8');
+    DS.toast(`Exported ${rows.length} events`, 'ok');
   });
 
   let resizeTimer;
@@ -287,7 +299,6 @@ document.addEventListener('DOMContentLoaded', () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
       if (loadedEvents.length) {
-        renderChart();
         renderAllCharts(loadedEvents, document.getElementById('startDate').value, document.getElementById('endDate').value);
       }
     }, 150);

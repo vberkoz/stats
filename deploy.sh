@@ -130,6 +130,10 @@ EOF
     --exclude "*" --include "*.js" \
     --content-type "application/javascript; charset=utf-8" \
     --cache-control "public, max-age=86400"
+  aws_cmd s3 sync "$ROOT_DIR/landing/" "s3://$BUCKET/" \
+    --exclude "*" --include "*.svg" \
+    --content-type "image/svg+xml" \
+    --cache-control "public, max-age=86400"
 
   # Shared DENSE//DS assets under /src/
   aws_cmd s3 sync "$ROOT_DIR/src/" "s3://$BUCKET/src/" \
@@ -165,7 +169,7 @@ EOF
   aws_cmd cloudfront wait invalidation-completed --distribution-id "$DIST_ID" --id "$INV_ID"
 
   echo "==> Running HTTP smoke checks against $SITE_URL"
-  for path in "/" "/app" "/track.js"; do
+  for path in "/" "/app" "/track.js" "/favicon.svg"; do
     code="$(curl -s -o /dev/null -w "%{http_code}" "${SITE_URL}${path}")"
     echo "GET ${path} -> ${code}"
     [ "$code" = "200" ] || exit 1

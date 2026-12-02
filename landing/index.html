@@ -6,14 +6,15 @@
 <meta name="color-scheme" content="dark">
 <script>try{document.querySelector('meta[name="color-scheme"]').content=localStorage.getItem('ds-scheme')||'dark';}catch(e){}</script>
 <title>STATS//DS — Zero-PII Serverless Analytics</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <meta name="description" content="Zero-dependency event tracker and ultra-condensed DENSE//DS analytics console powered by AWS Lambda, DynamoDB, API Gateway, and CloudFront.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/src/ds.css">
+<link rel="stylesheet" href="/src/ds.css?v=2">
 <style>
   html, body { height: auto; min-height: 100%; max-width: 100%; overflow-y: visible; overflow-x: clip; }
-  .wrap { width: 100%; max-width: 768px; margin-inline: auto; padding-inline: 12px; }
+  .wrap { width: 100%; max-width: var(--w-public, 768px); margin-inline: auto; padding-inline: 12px; }
   .site-main { display: flex; flex-direction: column; gap: 16px; padding-block: 16px 28px; }
 
   .site-header {
@@ -22,7 +23,7 @@
   }
   .header-inner {
     display: flex; align-items: center; gap: 8px;
-    block-size: 100%; max-width: 768px; margin-inline: auto; padding-inline: 12px;
+    block-size: 100%; max-width: var(--w-public, 768px); margin-inline: auto; padding-inline: 12px;
   }
   .header-inner > * { flex-shrink: 0; white-space: nowrap; }
   .header-inner > .spacer { flex: 1 1 auto; min-width: 0; }
@@ -31,7 +32,7 @@
   .brand-t span { color: var(--fg-2); font-weight: 500; }
   .site-nav { display: flex; align-items: center; gap: 4px; }
   .site-nav a {
-    display: inline-flex; align-items: center; min-block-size: 24px; padding: 0 8px;
+    display: inline-flex; align-items: center; min-block-size: var(--ctl-h); padding: 0 8px;
     border-radius: var(--r); font: 500 11.5px/1 var(--f-ui); color: var(--fg-1);
   }
   .site-nav a:hover { background: var(--bg-3); color: var(--fg-0); }
@@ -59,7 +60,6 @@
   .pillar p { font-size: 11.5px; line-height: 1.4; color: var(--fg-1); }
 
   .qs-code { border: 0; border-radius: 0; padding: 12px; margin: 0; overflow-x: auto; }
-  .copy-tip { font: 500 10.5px/1 var(--f-mono); color: var(--ok); }
   .site-footer { border-top: 1px solid var(--ln); background: var(--bg-1); padding-block: 10px; font-size: 11px; color: var(--fg-2); }
   .footer-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 
@@ -76,7 +76,7 @@
   <header class="site-header">
     <div class="header-inner">
       <a href="/" class="brand" aria-current="page">
-        <span class="rail-logo" aria-hidden="true">ST</span>
+        <span class="rail-logo" aria-hidden="true"><i data-lucide="chart-no-axes-column-increasing"></i></span>
         <span class="brand-t">STATS<span>//DS</span></span>
       </a>
       <div class="spacer"></div>
@@ -86,15 +86,9 @@
         <a href="https://github.com/vberkoz/stats" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="/app" class="btn btn-pri btn-sm">Dashboard</a>
       </nav>
-      <button type="button" class="btn btn-ghost btn-ic" data-action="theme">
-        <span class="when-dark">
-          <svg class="lucide i14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-          <span class="vh">Switch to light theme</span>
-        </span>
-        <span class="when-light">
-          <svg class="lucide i14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-          <span class="vh">Switch to dark theme</span>
-        </span>
+      <button type="button" class="btn btn-ghost btn-ic" data-action="theme" aria-label="Toggle color theme">
+        <i data-lucide="sun" class="when-dark"></i>
+        <i data-lucide="moon" class="when-light"></i>
       </button>
     </div>
   </header>
@@ -146,8 +140,7 @@
           <span class="panel-t" id="qs-title"><span class="dot ok pulse" aria-hidden="true"></span> EMBED SNIPPET</span>
           <span class="badge b-mu">track.js</span>
           <div class="spacer"></div>
-          <span class="copy-tip" id="copy-tip" role="status"></span>
-          <button type="button" class="btn btn-sm" id="copy-snippet">Copy</button>
+          <button type="button" class="btn btn-sm" data-copy='<script src="https://stats.vberkoz.com/track.js" data-project="your-project-id" defer></script>'><i data-lucide="copy"></i> Copy</button>
         </div>
         <pre class="code qs-code" tabindex="0"><code id="qs-code">&lt;script src="https://stats.vberkoz.com/track.js" data-project="your-project-id" defer&gt;&lt;/script&gt;</code></pre>
         <div class="panel-b" style="border-top:1px solid var(--ln);gap:8px;display:flex;flex-direction:column;">
@@ -197,23 +190,7 @@
     </div>
   </footer>
 
-  <script src="/src/ds.js"></script>
-  <script>
-    (() => {
-      const btn = document.getElementById('copy-snippet');
-      const code = document.getElementById('qs-code');
-      const tip = document.getElementById('copy-tip');
-      btn?.addEventListener('click', async () => {
-        const text = code?.textContent || '';
-        try {
-          await navigator.clipboard.writeText(text);
-          if (tip) tip.textContent = 'Copied';
-        } catch {
-          if (tip) tip.textContent = 'Copy failed';
-        }
-        setTimeout(() => { if (tip) tip.textContent = ''; }, 1800);
-      });
-    })();
-  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="/src/ds.js?v=2"></script>
 </body>
 </html>

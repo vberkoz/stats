@@ -49,12 +49,10 @@ function renderChart() {
   const metric = selectedChartMetric;
   const data = window.chartData || [];
   const container = document.getElementById('eventsChart');
-  const readout = document.getElementById('chartReadout');
   if (!container) return;
 
   if (!data.length) {
     container.innerHTML = '<div class="empty-state">No data available for this range.</div>';
-    if (readout) readout.textContent = '';
     return;
   }
 
@@ -85,146 +83,77 @@ function renderChart() {
   });
 
   const dates = Object.keys(byDate).sort();
+  if (!dates.length) {
+    container.innerHTML = '<div class="empty-state">No data available for this range.</div>';
+    return;
+  }
+
   const userCounts = dates.map(d => byDate[d].users.size);
-  let counts, title, fmt, mode = 'bars', lineCounts = null;
+  let title, fmt, series;
   switch (metric) {
     case 'users':
-      counts = userCounts;
       title = 'Active Users Over Time';
-      fmt = v => `${v}`;
+      fmt = DS.fmt.int;
+      series = [{ name: 'Active Users', color: 'var(--ac)', values: userCounts }];
       break;
     case 'pageviews':
-      counts = dates.map(d => byDate[d].pageviews);
-      lineCounts = userCounts;
-      mode = 'both';
       title = 'Pageviews Over Time';
-      fmt = v => `${v}`;
+      fmt = DS.fmt.int;
+      series = [
+        { name: 'Pageviews', color: 'var(--ac)', values: dates.map(d => byDate[d].pageviews) },
+        { name: 'Active Users', color: 'var(--ok)', values: userCounts },
+      ];
       break;
     case 'sessions':
-      counts = dates.map(d => byDate[d].sessions.size);
       title = 'Sessions Over Time';
-      fmt = v => `${v}`;
+      fmt = DS.fmt.int;
+      series = [{ name: 'Sessions', color: 'var(--ac)', values: dates.map(d => byDate[d].sessions.size) }];
       break;
     case 'engagement':
-      counts = dates.map(d => {
-        const a = byDate[d].engagements;
-        return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
-      });
-      mode = 'line';
       title = 'Engagement Rate Over Time';
-      fmt = v => `${v}%`;
+      fmt = (v) => `${Math.round(v)}%`;
+      series = [{
+        name: 'Engagement %',
+        color: 'var(--ok)',
+        values: dates.map(d => {
+          const a = byDate[d].engagements;
+          return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
+        }),
+      }];
       break;
     case 'duration':
-      counts = dates.map(d => {
-        const a = byDate[d].durations;
-        return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
-      });
-      mode = 'line';
       title = 'Avg Session Duration Over Time';
-      fmt = v => `${Math.floor(v / 60)}m ${v % 60}s`;
+      fmt = (v) => { const s = Math.round(v); return `${Math.floor(s / 60)}m ${s % 60}s`; };
+      series = [{
+        name: 'Duration',
+        color: 'var(--ok)',
+        values: dates.map(d => {
+          const a = byDate[d].durations;
+          return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : 0;
+        }),
+      }];
       break;
     default:
-      counts = dates.map(d => byDate[d].events);
-      lineCounts = userCounts;
-      mode = 'both';
       title = 'Events Over Time';
-      fmt = v => `${v}`;
+      fmt = DS.fmt.int;
+      series = [
+        { name: 'Events', color: 'var(--ac)', values: dates.map(d => byDate[d].events) },
+        { name: 'Active Users', color: 'var(--ok)', values: userCounts },
+      ];
   }
 
   document.getElementById('chartTitle').textContent = title;
   const legendEl = document.getElementById('chartLegend');
   if (legendEl) {
-    if (mode === 'both') {
-      const label = metric === 'pageviews' ? 'Pageviews' : 'Events';
-      legendEl.innerHTML = `<span style="--c:var(--ac)">${label}</span><span style="--c:var(--ok)">Active Users</span>`;
-    } else if (mode === 'bars') {
-      legendEl.innerHTML = `<span style="--c:var(--ac)">${metric === 'sessions' ? 'Sessions' : 'Active Users'}</span>`;
-    } else {
-      legendEl.innerHTML = `<span style="--c:var(--ok)">${metric === 'engagement' ? 'Engagement %' : 'Duration'}</span>`;
-    }
+    legendEl.innerHTML = series.map(s => `<span style="--c:${s.color}">${DS.esc(s.name)}</span>`).join('');
   }
 
-  const maxVal = Math.max(4, ...counts, ...(lineCounts || []));
-  const W = getSvgWidth(container, 960), H = 180;
-  const pad = { t: 12, r: 12, b: 24, l: 44 };
-  const plotW = W - pad.l - pad.r;
-  const plotH = H - pad.t - pad.b;
-  const slotW = plotW / Math.max(1, dates.length);
-  const barW = Math.max(2, Math.min(28, slotW * 0.52));
-  const stride = dates.length <= 10 ? 1 : dates.length <= 20 ? 2 : dates.length <= 35 ? 5 : 10;
-
-  let gridSvg = '';
-  for (let i = 0; i <= 4; i++) {
-    const val = Math.round((maxVal / 4) * i);
-    const y = pad.t + plotH - (plotH * i) / 4;
-    gridSvg += `<line x1="${pad.l}" y1="${y.toFixed(1)}" x2="${W - pad.r}" y2="${y.toFixed(1)}" class="ax-grid"/>`;
-    gridSvg += `<text x="${pad.l - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" class="ax-lbl">${escapeHtml(fmt(val))}</text>`;
-  }
-
-  let barsSvg = '';
-  let dotsSvg = '';
-  let labelsSvg = '';
-  let hitsSvg = '';
-  const pts = [];
-
-  dates.forEach((date, idx) => {
-    const val = counts[idx];
-    const cx = pad.l + idx * slotW + slotW / 2;
-    if (mode === 'bars' || mode === 'both') {
-      const bh = (val / maxVal) * plotH;
-      const by = pad.t + plotH - bh;
-      barsSvg += `<rect x="${(cx - barW / 2).toFixed(2)}" y="${by.toFixed(2)}" width="${barW.toFixed(2)}" height="${Math.max(0, bh).toFixed(2)}" rx="1" class="bar-v" data-idx="${idx}"/>`;
-    }
-    if (mode === 'line' || mode === 'both') {
-      const lVal = mode === 'both' ? lineCounts[idx] : val;
-      const ly = pad.t + plotH - (lVal / maxVal) * plotH;
-      pts.push(`${idx === 0 ? 'M' : 'L'}${cx.toFixed(2)},${ly.toFixed(2)}`);
-      if (dates.length <= 31) {
-        dotsSvg += `<circle cx="${cx.toFixed(2)}" cy="${ly.toFixed(2)}" r="2.5" class="pt-u"/>`;
-      }
-    }
-    if (idx % stride === 0 || idx === dates.length - 1) {
-      const anchor = idx === 0 && dates.length > 1 ? 'start' : idx === dates.length - 1 && dates.length > 1 ? 'end' : 'middle';
-      labelsSvg += `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="${anchor}" class="ax-lbl">${date.slice(5)}</text>`;
-    }
-    const readoutVal = mode === 'both'
-      ? `${fmt(val)} · ${lineCounts[idx]} users`
-      : fmt(val);
-    hitsSvg += `<rect x="${(pad.l + idx * slotW).toFixed(2)}" y="${pad.t}" width="${slotW.toFixed(2)}" height="${plotH}" class="hit-col" tabindex="0" data-idx="${idx}" data-date="${date}" data-val="${escapeHtml(readoutVal)}"/>`;
-  });
-
-  const lineSvg = pts.length > 1 ? `<path d="${pts.join(' ')}" class="ln-u"/>` : '';
-  const summary = `${dates[0]} → ${dates[dates.length - 1]}`;
-  if (readout) readout.textContent = summary;
-
-  container.innerHTML = `
-    <svg class="ds-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(title)}">
-      ${gridSvg}${barsSvg}${lineSvg}${dotsSvg}${labelsSvg}
-      <line x1="0" y1="${pad.t}" x2="0" y2="${pad.t + plotH}" class="xh-line" id="main-xh"/>
-      ${hitsSvg}
-    </svg>
-  `;
-
-  const svg = container.querySelector('svg');
-  const xh = svg.querySelector('#main-xh');
-  const barEls = svg.querySelectorAll('.bar-v');
-  svg.querySelectorAll('.hit-col').forEach(hit => {
-    const activate = () => {
-      const idx = Number(hit.dataset.idx);
-      const cx = pad.l + idx * slotW + slotW / 2;
-      barEls.forEach((b, j) => b.classList.toggle('is-hot', j === idx));
-      xh.setAttribute('x1', cx.toFixed(2));
-      xh.setAttribute('x2', cx.toFixed(2));
-      xh.classList.add('is-on');
-      if (readout) readout.textContent = `${hit.dataset.date} · ${hit.dataset.val}`;
-    };
-    hit.addEventListener('pointerenter', activate);
-    hit.addEventListener('focus', activate);
-  });
-  svg.addEventListener('pointerleave', () => {
-    xh.classList.remove('is-on');
-    barEls.forEach(b => b.classList.remove('is-hot'));
-    if (readout) readout.textContent = summary;
+  new DS.Chart(container, {
+    series,
+    ticks: 4,
+    fmt,
+    area: true,
+    label: (i) => dates[i] || '',
   });
 }
 
@@ -297,6 +226,7 @@ function renderNewVsReturningChart(events) {
 
 function renderUserGrowthChart(events, startDate, endDate) {
   const container = document.getElementById('userGrowthChart');
+  if (!container) return;
   const byDate = {};
   for (let d = new Date(startDate); d <= new Date(endDate); d.setUTCDate(d.getUTCDate() + 1)) {
     byDate[d.toISOString().split('T')[0]] = { new: new Set(), ret: new Set() };
@@ -315,8 +245,16 @@ function renderUserGrowthChart(events, startDate, endDate) {
     container.innerHTML = '<div class="empty-state">No growth data available.</div>';
     return;
   }
-  const entries = dates.map(d => [d.slice(5), byDate[d].new.size + byDate[d].ret.size]);
-  renderBarSvg(container, entries.slice(-14), 'var(--ok)');
+  new DS.Chart(container, {
+    series: [
+      { name: 'New', color: 'var(--ok)', values: dates.map(d => byDate[d].new.size) },
+      { name: 'Returning', color: 'var(--ac)', values: dates.map(d => byDate[d].ret.size) },
+    ],
+    ticks: 4,
+    fmt: DS.fmt.int,
+    area: true,
+    label: (i) => dates[i] || '',
+  });
 }
 
 function renderTrafficSourcesChart(events) {

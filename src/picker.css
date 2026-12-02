@@ -56,7 +56,7 @@ input[data-picker]::-webkit-calendar-picker-indicator {
 
 .dense-picker-trigger > input {
   width: 100%;
-  padding-right: 24px !important;
+  padding-right: 26px !important;
   font-family: var(--f-mono, ui-monospace, monospace);
   font-size: 11px;
   cursor: pointer;
@@ -64,18 +64,26 @@ input[data-picker]::-webkit-calendar-picker-indicator {
 
 .dense-picker-btn {
   position: absolute;
-  right: 4px;
+  right: 3px;
   top: 50%;
   transform: translateY(-50%);
   background: transparent;
   border: none;
   cursor: pointer;
-  padding: 2px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
   display: grid;
   place-content: center;
   color: var(--pk-fg-muted);
   border-radius: var(--pk-r);
   z-index: 1;
+}
+
+.dense-picker-btn > svg {
+  width: var(--icon-size, 14px);
+  height: var(--icon-size, 14px);
+  flex: none;
 }
 
 .dense-picker-btn:hover,
@@ -164,6 +172,7 @@ input[data-picker]::-webkit-calendar-picker-indicator {
 
 .dense-picker-title select,
 .dense-picker-title input {
+  height: var(--ctl-h, 24px);
   font-size: 11px;
   font-weight: 600;
   background: var(--pk-bg-subtle);
@@ -312,6 +321,22 @@ input[data-picker]::-webkit-calendar-picker-indicator {
 
 .dense-picker-btn-action:hover {
   background: var(--pk-bg-hover);
+}
+
+@media (max-width: 767.98px) {
+  :root {
+    --pk-cell: 36px;
+  }
+  .dense-picker-trigger > input { font-size: 14px; padding-right: 34px !important; }
+  .dense-picker-btn { width: 24px; height: 24px; padding: 0; }
+  .dense-picker-popover { font-size: 14px; padding: 12px; }
+  .dense-picker-header .dense-nav-btn { padding: 6px 10px; font-size: 14px; }
+  .dense-picker-title select, .dense-picker-title input { font-size: 14px; padding: 4px 6px; }
+  .dense-picker-weekdays { font-size: 12px; }
+  .dense-picker-day { font-size: 14px; }
+  .dense-picker-time-title { font-size: 12px; }
+  .dense-time-opt { padding: 6px 10px; font-size: 14px; }
+  .dense-picker-btn-action { padding: 6px 10px; font-size: 13px; }
 }
 
 @media (max-width: 480px) {

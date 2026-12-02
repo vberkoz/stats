@@ -204,7 +204,7 @@ function renderBackButtonUsage(events) {
   const sorted = Object.entries(backPages).sort((a, b) => b[1] - a[1]).slice(0, 10);
 
   container.innerHTML = `
-    <div class="panel-body-pad" style="border-bottom:1px solid var(--ln);display:flex;justify-content:space-between;align-items:center;">
+    <div class="panel-b" style="border-bottom:1px solid var(--ln);display:flex;justify-content:space-between;align-items:center;">
       <span class="t-label">Back Button Rate</span>
       <span class="mono" style="font-weight:600;">${backRate}% (${backCount}/${totalNavs})</span>
     </div>

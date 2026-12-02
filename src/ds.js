@@ -83,7 +83,7 @@
     const ic = icon || { ok: 'circle-check', wn: 'triangle-alert', er: 'circle-x' }[kind] || 'info';
     const el = document.createElement('div');
     el.className = 'toast ' + kind;
-    el.innerHTML = `<i data-lucide="${ic}"></i><span class="ellip" style="flex:1">${esc(msg)}</span><button type="button" class="btn btn-ghost btn-xs btn-ic" aria-label="Dismiss"><i data-lucide="x" class="i12"></i></button>`;
+    el.innerHTML = `<i data-lucide="${ic}"></i><span class="ellip" style="flex:1">${esc(msg)}</span><button type="button" class="btn btn-ghost btn-xs btn-ic" aria-label="Dismiss"><i data-lucide="x"></i></button>`;
     const kill = () => { el.remove(); if (!toastHost.children.length) { try { toastHost.hidePopover(); } catch (e) { /* noop */ } } };
     el.querySelector('button').onclick = kill;
     toastHost.append(el);
@@ -183,7 +183,7 @@
   /* ---------- pager ---------- */
   const pagerHTML = (page, pages) => {
     const b = (v, label, dis, cur, aria) => `<button type="button" data-pg="${v}"${dis ? ' disabled' : ''}${cur ? ' aria-current="page"' : ''}${aria ? ` aria-label="${aria}"` : ''}>${label}</button>`;
-    const chev = (p) => `<svg class="lucide i12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
+    const chev = (p) => `<svg class="lucide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
     let h = b('first', chev('m11 17-5-5 5-5M18 17l-5-5 5-5'), page === 0, false, 'First page') + b('prev', chev('m15 18-6-6 6-6'), page === 0, false, 'Previous page');
     const set = uniq([0, page - 1, page, page + 1, pages - 1].filter((p) => p >= 0 && p < pages)).sort((a, z) => a - z);
     let last = -1;
@@ -572,7 +572,7 @@
         <button type="button" class="inp ${isSm ? 'inp-sm' : ''} c-select-btn" role="combobox"
           aria-haspopup="listbox" aria-expanded="false" aria-controls="${this.popId}" ${ariaLabel}>
           <span class="val">${esc(selectedLabel)}</span>
-          <svg class="arr" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+          <svg class="arr" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <div id="${this.popId}" class="menu listbox c-select-pop" popover="auto" role="listbox" tabindex="-1">
           ${this.items.map((it, idx) => {
@@ -581,7 +581,7 @@
             return `<div id="${optId}" role="option" class="listbox-opt" data-idx="${idx}" data-val="${esc(it.value)}"
               aria-selected="${isSel}" ${it.disabled ? 'aria-disabled="true"' : ''}>
               <span class="ellip">${esc(it.label)}</span>
-              <svg class="chk" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <svg class="chk" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
             </div>`;
           }).join('')}
         </div>
@@ -787,10 +787,10 @@
             value="${esc(selected ? selected.label : '')}">
           <div class="combobox-acts">
             <button type="button" class="combobox-btn cb-clear" aria-label="Clear input" style="display:none">
-              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
             <button type="button" class="combobox-btn cb-toggle" aria-label="Toggle list" tabindex="-1">
-              <svg class="arr" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+              <svg class="arr" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m6 9 6 6 6-6"/></svg>
             </button>
           </div>
         </div>
@@ -826,7 +826,7 @@
               <span class="ellip">${esc(it.label)}</span>
               ${it.description ? `<span style="font-size:10px;color:var(--fg-2)">${esc(it.description)}</span>` : ''}
             </div>
-            <svg class="chk" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+            <svg class="chk" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
           </div>`;
         }).join('');
       }
@@ -1025,7 +1025,7 @@
       toggleBtn.className = 'dense-picker-btn';
       toggleBtn.setAttribute('tabindex', '-1');
       toggleBtn.setAttribute('aria-label', `Toggle ${mode} picker`);
-      toggleBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
+      toggleBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
       wrapper.appendChild(toggleBtn);
 
       const popover = document.createElement('div');
