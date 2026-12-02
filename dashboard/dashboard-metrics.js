@@ -2,9 +2,9 @@ function makeTiles(container, items) {
   if (!container) return;
   container.innerHTML = items.map(({ label, value, sub }) => `
     <div class="tile">
-      <div class="tile-k">${escapeHtml(label)}</div>
-      <div class="tile-v">${escapeHtml(value)}</div>
-      ${sub ? `<div class="tile-f"><span class="t-meta mono">${escapeHtml(sub)}</span></div>` : ''}
+      <div class="tile-k">${DS.esc(label)}</div>
+      <div class="tile-v">${DS.esc(value)}</div>
+      ${sub ? `<div class="tile-f"><span class="t-meta mono">${DS.esc(sub)}</span></div>` : ''}
     </div>
   `).join('');
 }

@@ -8,40 +8,30 @@ function setPanelTitle(id, title) {
   if (el) el.textContent = title;
 }
 
-function getSvgWidth(container, fallback = 960) {
-  return Math.max(480, Math.floor((container?.clientWidth || fallback) - 16));
-}
-
-function renderBarSvg(container, entries, colorVar = 'var(--ac)') {
+function renderDistBars(container, entries, colorVar = 'var(--ac)') {
+  if (!container) return;
   if (!entries.length) {
     container.innerHTML = '<div class="empty-state">No data available.</div>';
     return;
   }
-  const W = getSvgWidth(container, 560), H = 150;
-  const pad = { t: 16, r: 10, b: 24, l: 36 };
-  const plotW = W - pad.l - pad.r;
-  const plotH = H - pad.t - pad.b;
-  const maxVal = Math.max(1, ...entries.map(([, v]) => v));
-  const slotW = plotW / entries.length;
-  const barW = Math.max(6, Math.min(28, slotW * 0.52));
-
-  const bars = entries.map(([label, val], i) => {
-    const cx = pad.l + i * slotW + slotW / 2;
-    const bh = (val / maxVal) * plotH;
-    const by = pad.t + plotH - bh;
-    return `
-      <rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, bh).toFixed(1)}" rx="1" fill="${colorVar}" opacity="0.82"/>
-      <text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" class="ax-lbl">${escapeHtml(label)}</text>
-      <text x="${cx.toFixed(1)}" y="${(by - 4).toFixed(1)}" text-anchor="middle" class="ax-lbl">${val}</text>
-    `;
-  }).join('');
-
+  const max = Math.max(1, ...entries.map(([, v]) => v));
+  const total = entries.reduce((s, [, v]) => s + v, 0);
   container.innerHTML = `
-    <svg class="ds-svg" viewBox="0 0 ${W} ${H}" role="img">
-      <line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${pad.t + plotH}" class="ax-grid"/>
-      <line x1="${pad.l}" y1="${pad.t + plotH}" x2="${W - pad.r}" y2="${pad.t + plotH}" class="ax-grid"/>
-      ${bars}
-    </svg>
+    <div class="dist-list">
+      ${entries.map(([label, val]) => {
+        const barPct = val > 0 ? Math.max(4, (val / max) * 100).toFixed(1) : '0';
+        const sharePct = total > 0 ? ((val / total) * 100).toFixed(1) : '0.0';
+        return `
+          <div class="dist-row">
+            <span class="mono dist-lbl">${DS.esc(label)}</span>
+            <div class="meter-l">
+              <div class="meter" style="--c:${colorVar}"><span style="--v:${barPct}%"></span></div>
+              <span class="mono dist-cnt">${val} (${sharePct}%)</span>
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
   `;
 }
 
@@ -215,11 +205,11 @@ function renderNewVsReturningChart(events) {
   const newPct = ((newUsers.size / total) * 100).toFixed(1);
   const retPct = ((retUsers.size / total) * 100).toFixed(1);
   container.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:10px;">
-      <div style="display:flex;justify-content:space-between;font-size:11.5px;"><span>New Visitors</span><span class="mono">${newUsers.size} (${newPct}%)</span></div>
-      <div class="meter ok" style="--v:${newPct}%"><span></span></div>
-      <div style="display:flex;justify-content:space-between;font-size:11.5px;"><span>Returning Visitors</span><span class="mono">${retUsers.size} (${retPct}%)</span></div>
-      <div class="meter" style="--v:${retPct}%"><span></span></div>
+    <div class="dist-split">
+      <div class="dist-split-head"><span>New Visitors</span><span class="mono">${newUsers.size} (${newPct}%)</span></div>
+      <div class="meter ok"><span style="--v:${newPct}%"></span></div>
+      <div class="dist-split-head"><span>Returning Visitors</span><span class="mono">${retUsers.size} (${retPct}%)</span></div>
+      <div class="meter"><span style="--v:${retPct}%"></span></div>
     </div>
   `;
 }
@@ -268,14 +258,16 @@ function renderTrafficSourcesChart(events) {
   }
   const total = sorted.reduce((s, [, c]) => s + c, 0);
   container.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:8px;">
+    <div class="dist-list">
       ${sorted.map(([src, cnt]) => {
         const pct = ((cnt / total) * 100).toFixed(1);
         return `
-          <div style="display:grid;grid-template-columns:110px 1fr 74px;align-items:center;gap:8px;font-size:11.5px;">
-            <span class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(src)}</span>
-            <div class="meter" style="--v:${pct}%"><span></span></div>
-            <span class="mono" style="text-align:right;">${cnt} (${pct}%)</span>
+          <div class="dist-row dist-row-wide">
+            <span class="mono dist-lbl">${DS.esc(src)}</span>
+            <div class="meter-l">
+              <div class="meter"><span style="--v:${pct}%"></span></div>
+              <span class="mono dist-cnt">${cnt} (${pct}%)</span>
+            </div>
           </div>
         `;
       }).join('')}
@@ -298,7 +290,7 @@ function renderSessionDurationChart(events) {
     else if (d < 600) buckets['5-10m']++;
     else buckets['10m+']++;
   });
-  renderBarSvg(document.getElementById('sessionDurationChart'), Object.entries(buckets), 'var(--ac)');
+  renderDistBars(document.getElementById('sessionDurationChart'), Object.entries(buckets), 'var(--ac)');
 }
 
 function renderTimeOnPageChart(events) {
@@ -317,7 +309,7 @@ function renderTimeOnPageChart(events) {
     else if (t < 300) buckets['2-5m']++;
     else buckets['5m+']++;
   });
-  renderBarSvg(document.getElementById('timeOnPageChart'), Object.entries(buckets), 'var(--ok)');
+  renderDistBars(document.getElementById('timeOnPageChart'), Object.entries(buckets), 'var(--ok)');
 }
 
 function renderScrollDepthChart(events) {
@@ -337,5 +329,5 @@ function renderScrollDepthChart(events) {
       milestones[`${depth}%`]++;
     }
   });
-  renderBarSvg(document.getElementById('scrollDepthChart'), Object.entries(milestones), 'var(--vi)');
+  renderDistBars(document.getElementById('scrollDepthChart'), Object.entries(milestones), 'var(--vi)');
 }

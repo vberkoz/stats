@@ -6,12 +6,6 @@ let selectedChartMetric = 'events';
 let loadedEvents = [];
 let eventsTable = null;
 
-function escapeHtml(text) {
-  const div = document.createElement('div');
-  div.textContent = text == null ? '' : String(text);
-  return div.innerHTML;
-}
-
 function setAuthMessage(msg, isOk = false) {
   const el = document.getElementById('auth-msg');
   if (!el) return;
@@ -29,7 +23,7 @@ function setAuthMessage(msg, isOk = false) {
 function setAuthMode(mode) {
   setAuthMessage('');
   document.querySelectorAll('#auth-mode-tabs button').forEach(btn => {
-    btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode));
+    btn.setAttribute('aria-pressed', String(btn.value === mode));
   });
   ['login', 'register', 'confirm', 'forgot'].forEach(m => {
     const form = document.getElementById(`form-${m}`);
@@ -191,6 +185,7 @@ async function loadData() {
     try { renderEventsTable(loadedEvents); } catch (e) { console.error(e); }
   } catch (err) {
     showDashError(`Failed to load analytics: ${err.message}`);
+    if (window.DS) DS.toast(`Failed to load analytics: ${err.message}`, 'er');
     if (eventsTable) eventsTable.setData([]);
   }
 }
@@ -292,16 +287,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const slug = (selectedProject || 'events').replace(/[^a-zA-Z0-9_-]/g, '_');
     DS.download(`${slug}-events.csv`, csv, 'text/csv;charset=utf-8');
     DS.toast(`Exported ${rows.length} events`, 'ok');
-  });
-
-  let resizeTimer;
-  window.addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      if (loadedEvents.length) {
-        renderAllCharts(loadedEvents, document.getElementById('startDate').value, document.getElementById('endDate').value);
-      }
-    }, 150);
   });
 
   if (isAuthenticated()) {

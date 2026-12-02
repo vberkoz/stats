@@ -64,7 +64,7 @@ function renderNavigationPaths(events) {
       <tbody>
         ${sorted.map(([path, count]) => `
           <tr>
-            <td class="m">${escapeHtml(path)}</td>
+            <td class="m">${DS.esc(path)}</td>
             <td class="r m">${count}</td>
             <td class="r m">${((count / totalSessions) * 100).toFixed(1)}%</td>
             <td class="r m">${path.split(' → ').length}</td>
@@ -99,9 +99,9 @@ function renderPathFlow(events) {
         const pct = Math.max(8, (count / maxFlow) * 100).toFixed(1);
         return `
           <div class="flow-row">
-            <span class="flow-path" title="${escapeHtml(from)}">${escapeHtml(from)}</span>
-            <div class="meter" style="--v:${pct}%"><span></span></div>
-            <span class="flow-path" title="${escapeHtml(to)}">${escapeHtml(to)}</span>
+            <span class="flow-path" title="${DS.esc(from)}">${DS.esc(from)}</span>
+            <div class="meter"><span style="--v:${pct}%"></span></div>
+            <span class="flow-path" title="${DS.esc(to)}">${DS.esc(to)}</span>
             <span class="flow-cnt">${count}</span>
           </div>
         `;
@@ -157,7 +157,7 @@ function renderDropOffPoints(events) {
           const badge = item.exitRate > 70 ? ['b-er', 'High'] : item.exitRate > 40 ? ['b-wn', 'Med'] : ['b-ok', 'Low'];
           return `
             <tr>
-              <td class="m">${escapeHtml(item.path)}</td>
+              <td class="m">${DS.esc(item.path)}</td>
               <td class="r m">${item.exits}</td>
               <td class="r m">${item.views}</td>
               <td class="r m">${item.exitRate.toFixed(1)}%</td>
@@ -214,7 +214,7 @@ function renderBackButtonUsage(events) {
         <tbody>
           ${sorted.map(([path, count]) => `
             <tr>
-              <td class="m">${escapeHtml(path)}</td>
+              <td class="m">${DS.esc(path)}</td>
               <td class="r m">${count}</td>
               <td class="r m">${((count / (backCount || 1)) * 100).toFixed(1)}%</td>
             </tr>
