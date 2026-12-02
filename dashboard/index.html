@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-preset="emerald">
+<html lang="en" data-preset="emerald" data-no-preset>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -64,7 +64,40 @@
   .flow-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--f-mono); color: var(--fg-1); }
   .flow-cnt { text-align: right; font-family: var(--f-mono); color: var(--fg-0); }
 
-  .tbl-scroll { max-block-size: 320px; overflow: auto; }
+  .tbl-scroll { overflow-x: clip; }
+  .tbl-scroll > table { table-layout: fixed; width: 100%; }
+  .tbl-scroll tbody td:not(.r) {
+    overflow: hidden; text-overflow: clip; white-space: nowrap;
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(to right, black calc(100% - 18px), transparent 100%);
+  }
+  #eventsTableShell .tbl-wrap { overflow-x: clip; }
+  #eventsTableShell table { table-layout: fixed; width: 100%; }
+  #eventsTableShell tbody td > .cv {
+    overflow: hidden; text-overflow: clip; white-space: nowrap;
+    -webkit-mask-image: linear-gradient(to right, black calc(100% - 18px), transparent 100%);
+    mask-image: linear-gradient(to right, black calc(100% - 18px), transparent 100%);
+  }
+  @container tbl (width >= 800px) {
+    #eventsTableShell th[data-col="sk"] { width: 18%; }
+    #eventsTableShell th[data-col="event_type"] { width: 18%; }
+    #eventsTableShell th[data-col="path"] { width: 24%; }
+    #eventsTableShell th[data-col="source"] { width: 16%; }
+    #eventsTableShell th[data-col="country"] { width: 10%; }
+    #eventsTableShell th[data-col="screen"] { width: 14%; }
+  }
+  #eventsTableShell { position: relative; }
+
+  /* Settings */
+  .settings-wrap { max-width: 640px; width: 100%; }
+  .setting-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 10px 0; border-bottom: 1px solid var(--ln); }
+  .setting-row:first-child { padding-top: 2px; }
+  .setting-row:last-child { padding-bottom: 2px; border-bottom: 0; }
+  .setting-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .setting-title { font: 600 12px/1.2 var(--f-ui); color: var(--fg-0); }
+  .preset-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .preset-opt { gap: 6px; }
+  .preset-opt .t-meta { font-family: var(--f-mono); }
 
   @media (max-width: 900px) {
     .chart-grid, .table-grid { grid-template-columns: minmax(0, 1fr); }
@@ -90,10 +123,11 @@
         <a href="#eventsTableShell" class="nav-i"><i data-lucide="list"></i><span class="nav-t">Events</span></a>
       </nav>
       <div class="rail-foot">
-        <button type="button" class="nav-i" data-action="theme">
-          <i data-lucide="sun" class="when-dark"></i>
-          <i data-lucide="moon" class="when-light"></i>
-          <span class="nav-t">Toggle Scheme</span>
+        <button type="button" class="nav-i" id="nav-settings">
+          <i data-lucide="settings"></i><span class="nav-t">Settings</span>
+        </button>
+        <button type="button" class="nav-i" id="btn-logout" hidden>
+          <i data-lucide="log-out"></i><span class="nav-t">Logout</span>
         </button>
       </div>
     </aside>
@@ -106,18 +140,13 @@
         <nav class="crumbs" aria-label="Breadcrumb">
           <a href="/" class="cond">STATS//DS</a>
           <i data-lucide="chevron-right"></i>
-          <span aria-current="page">Console</span>
+          <span id="crumb-current" aria-current="page">Console</span>
         </nav>
         <span class="badge b-mu" id="projectTypeIndicator" hidden></span>
         <div class="spacer"></div>
         <div id="header-auth-actions" class="topbar-actions" hidden>
           <button type="button" class="btn btn-pri btn-sm" id="btn-add-project"><i data-lucide="plus"></i> Project</button>
-          <button type="button" class="btn btn-sm" id="btn-logout"><i data-lucide="log-out"></i> Logout</button>
         </div>
-        <button type="button" class="btn btn-ghost btn-ic" data-action="theme" aria-label="Toggle color theme">
-          <i data-lucide="sun" class="when-dark"></i>
-          <i data-lucide="moon" class="when-light"></i>
-        </button>
       </header>
 
       <main class="content">
@@ -161,6 +190,36 @@
                 <div class="field" id="forg-pass-wrap" hidden><label for="forg-pass">New Password</label><input id="forg-pass" type="password" class="inp" autocomplete="new-password"></div>
                 <button type="submit" class="btn btn-pri" id="forg-submit">Send Reset Code</button>
               </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- Settings View -->
+        <section id="settings-view" class="dash-stack settings-wrap" aria-labelledby="settings-title" hidden>
+          <div class="panel">
+            <div class="panel-h">
+              <span class="panel-t" id="settings-title"><i data-lucide="settings"></i> Appearance</span>
+              <div class="spacer"></div>
+              <button type="button" class="btn btn-sm" id="btn-settings-back"><i data-lucide="arrow-left"></i> Back</button>
+            </div>
+            <div class="panel-b">
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-title">Color Scheme</span>
+                  <span class="t-meta">Switch between dark and light surface tokens.</span>
+                </div>
+                <div class="seg seg-sm" data-seg id="settings-scheme-seg" role="group" aria-label="Color scheme">
+                  <button type="button" value="dark" aria-pressed="true"><i data-lucide="moon"></i> Dark</button>
+                  <button type="button" value="light" aria-pressed="false"><i data-lucide="sun"></i> Light</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div class="setting-info">
+                  <span class="setting-title">Visual Preset</span>
+                  <span class="t-meta">Choose accent palette, surface tint, and corner radius.</span>
+                </div>
+                <div class="preset-grid" id="settings-preset-grid" role="group" aria-label="Visual preset"></div>
+              </div>
             </div>
           </div>
         </section>
@@ -315,7 +374,7 @@
               <button type="button" class="btn btn-sm" popovertarget="events-cols-menu"><i data-lucide="columns-3"></i> Columns</button>
               <button type="button" class="btn btn-sm" id="btn-export-events"><i data-lucide="download"></i> CSV</button>
             </div>
-            <div class="tbl-wrap" data-density="compact" style="max-block-size:420px;">
+            <div class="tbl-wrap" data-density="compact">
               <table class="dt"></table>
             </div>
             <div class="tbl-foot">

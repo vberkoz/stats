@@ -56,11 +56,11 @@ function renderShareTable(containerId, headers, rows) {
   const max = Math.max(1, ...rows.map(r => r[1]));
   container.innerHTML = `
     <table class="dt" data-density="compact">
-      <thead><tr><th>${DS.esc(headers[0])}</th><th class="r">${DS.esc(headers[1])}</th><th class="r" style="width:110px">Share</th></tr></thead>
+      <thead><tr><th>${DS.esc(headers[0])}</th><th class="r" style="width:72px">${DS.esc(headers[1])}</th><th class="r" style="width:110px">Share</th></tr></thead>
       <tbody>
         ${rows.map(([label, val, pct]) => `
           <tr>
-            <td class="m">${DS.esc(label)}</td>
+            <td class="m" title="${DS.esc(label)}">${DS.esc(label)}</td>
             <td class="r m">${val}</td>
             <td class="r"><div class="meter-l"><div class="meter"><span style="--v:${Math.max(4, (val / max) * 100).toFixed(1)}%"></span></div><span class="mono">${pct}%</span></div></td>
           </tr>
@@ -100,7 +100,7 @@ function renderPageLoadPerformanceTable(events) {
   ];
   container.innerHTML = `
     <table class="dt" data-density="compact">
-      <thead><tr><th>Metric</th><th class="r">Average (${perf.length} loads)</th></tr></thead>
+      <thead><tr><th>Metric</th><th class="r" style="width:120px">Average (${perf.length} loads)</th></tr></thead>
       <tbody>${rows.map(([k, v]) => `<tr><td>${DS.esc(k)}</td><td class="r m">${DS.esc(v)}</td></tr>`).join('')}</tbody>
     </table>
   `;
@@ -164,11 +164,11 @@ function renderEngagingPagesTable(events) {
   }
   container.innerHTML = `
     <table class="dt" data-density="compact">
-      <thead><tr><th>Page</th><th class="r">Eng.</th><th class="r">Active</th><th class="r">Scroll</th><th class="r">Samples</th></tr></thead>
+      <thead><tr><th>Page</th><th class="r" style="width:52px">Eng.</th><th class="r" style="width:64px">Active</th><th class="r" style="width:52px">Scroll</th><th class="r" style="width:64px">Samples</th></tr></thead>
       <tbody>
         ${sorted.map(p => `
           <tr>
-            <td class="m">${DS.esc(p.path)}</td>
+            <td class="m" title="${DS.esc(p.path)}">${DS.esc(p.path)}</td>
             <td class="r m">${p.engRate}%</td>
             <td class="r m">${Math.floor(p.avgActive / 60)}m ${p.avgActive % 60}s</td>
             <td class="r m">${p.avgScroll}%</td>

@@ -60,11 +60,11 @@ function renderNavigationPaths(events) {
   const totalSessions = Object.keys(sessions).length || 1;
   container.innerHTML = `
     <table class="dt" data-density="compact">
-      <thead><tr><th>Navigation Path</th><th class="r">Sessions</th><th class="r">Share</th><th class="r">Steps</th></tr></thead>
+      <thead><tr><th>Navigation Path</th><th class="r" style="width:68px">Sessions</th><th class="r" style="width:60px">Share</th><th class="r" style="width:52px">Steps</th></tr></thead>
       <tbody>
         ${sorted.map(([path, count]) => `
           <tr>
-            <td class="m">${DS.esc(path)}</td>
+            <td class="m" title="${DS.esc(path)}">${DS.esc(path)}</td>
             <td class="r m">${count}</td>
             <td class="r m">${((count / totalSessions) * 100).toFixed(1)}%</td>
             <td class="r m">${path.split(' → ').length}</td>
@@ -151,13 +151,13 @@ function renderDropOffPoints(events) {
 
   container.innerHTML = `
     <table class="dt" data-density="compact">
-      <thead><tr><th>Page</th><th class="r">Exits</th><th class="r">Views</th><th class="r">Exit Rate</th><th class="r">Depth</th><th class="r">Risk</th></tr></thead>
+      <thead><tr><th>Page</th><th class="r" style="width:50px">Exits</th><th class="r" style="width:50px">Views</th><th class="r" style="width:68px">Exit Rate</th><th class="r" style="width:50px">Depth</th><th class="r" style="width:54px">Risk</th></tr></thead>
       <tbody>
         ${sorted.map(item => {
           const badge = item.exitRate > 70 ? ['b-er', 'High'] : item.exitRate > 40 ? ['b-wn', 'Med'] : ['b-ok', 'Low'];
           return `
             <tr>
-              <td class="m">${DS.esc(item.path)}</td>
+              <td class="m" title="${DS.esc(item.path)}">${DS.esc(item.path)}</td>
               <td class="r m">${item.exits}</td>
               <td class="r m">${item.views}</td>
               <td class="r m">${item.exitRate.toFixed(1)}%</td>
@@ -210,11 +210,11 @@ function renderBackButtonUsage(events) {
     </div>
     ${sorted.length ? `
       <table class="dt" data-density="compact">
-        <thead><tr><th>Page</th><th class="r">Returns</th><th class="r">Share</th></tr></thead>
+        <thead><tr><th>Page</th><th class="r" style="width:68px">Returns</th><th class="r" style="width:60px">Share</th></tr></thead>
         <tbody>
           ${sorted.map(([path, count]) => `
             <tr>
-              <td class="m">${DS.esc(path)}</td>
+              <td class="m" title="${DS.esc(path)}">${DS.esc(path)}</td>
               <td class="r m">${count}</td>
               <td class="r m">${((count / (backCount || 1)) * 100).toFixed(1)}%</td>
             </tr>

@@ -42,18 +42,120 @@ function setAuthMode(mode) {
 window.showAuthView = function showAuthView() {
   document.getElementById('auth-view').hidden = false;
   document.getElementById('dashboard-view').hidden = true;
+  document.getElementById('settings-view').hidden = true;
   document.getElementById('header-auth-actions').hidden = true;
+  document.getElementById('btn-logout').hidden = true;
+  document.getElementById('nav-settings')?.removeAttribute('aria-current');
+  const crumb = document.getElementById('crumb-current');
+  if (crumb) crumb.textContent = 'Console';
   const badge = document.getElementById('projectTypeIndicator');
   if (badge) badge.hidden = true;
   setAuthMode('login');
 };
 
-window.showDashboardView = function showDashboardView() {
+window.showDashboardView = function showDashboardView(opts = {}) {
   document.getElementById('auth-view').hidden = true;
   document.getElementById('dashboard-view').hidden = false;
+  document.getElementById('settings-view').hidden = true;
   document.getElementById('header-auth-actions').hidden = false;
-  loadProjects();
+  document.getElementById('btn-logout').hidden = false;
+  document.getElementById('nav-settings')?.removeAttribute('aria-current');
+  const crumb = document.getElementById('crumb-current');
+  if (crumb) crumb.textContent = 'Console';
+  if (opts.reload !== false) loadProjects();
 };
+
+function syncSettingsUI() {
+  const scheme = DS.theme.get();
+  document.querySelectorAll('#settings-scheme-seg button[value]').forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.value === scheme));
+  });
+  const activePreset = DS.preset.get();
+  document.querySelectorAll('#settings-preset-grid [data-preset-opt]').forEach(btn => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.presetOpt === activePreset));
+  });
+}
+
+window.showSettingsView = function showSettingsView() {
+  document.getElementById('auth-view').hidden = true;
+  document.getElementById('dashboard-view').hidden = true;
+  document.getElementById('settings-view').hidden = false;
+  document.getElementById('nav-settings')?.setAttribute('aria-current', 'page');
+  const crumb = document.getElementById('crumb-current');
+  if (crumb) crumb.textContent = 'Settings';
+  const app = document.getElementById('app');
+  if (app) app.dataset.mnav = '';
+  syncSettingsUI();
+};
+
+function initSettingsHandlers() {
+  const grid = document.getElementById('settings-preset-grid');
+  if (grid && window.DS?.preset?.list) {
+    grid.innerHTML = DS.preset.list.map(p => (
+      `<button type="button" class="btn btn-sm preset-opt" data-preset-opt="${p.id}" aria-pressed="false">` +
+        `<span class="ds-swatch" style="--sw:${p.swatch}" aria-hidden="true"></span>` +
+        `<span>${DS.esc(p.label)}</span>` +
+        `<span class="t-meta">${DS.esc(p.tag)}</span>` +
+      `</button>`
+    )).join('') +
+      `<button type="button" class="btn btn-sm" id="btn-preset-random"><i data-lucide="shuffle"></i> Random</button>`;
+    DS.icons(grid);
+  }
+
+  document.getElementById('settings-scheme-seg')?.addEventListener('seg', (e) => {
+    if (e.detail) DS.theme.set(e.detail);
+  });
+
+  grid?.addEventListener('click', (e) => {
+    const opt = e.target.closest('[data-preset-opt]');
+    if (opt) {
+      DS.preset.set(opt.dataset.presetOpt);
+      return;
+    }
+    if (e.target.closest('#btn-preset-random')) {
+      const id = DS.preset.random();
+      DS.toast('Preset: ' + id, 'ok');
+    }
+  });
+
+  document.addEventListener('ds:theme', syncSettingsUI);
+  document.addEventListener('ds:preset', syncSettingsUI);
+
+  document.getElementById('nav-settings')?.addEventListener('click', () => {
+    window.showSettingsView();
+  });
+
+  document.getElementById('btn-settings-back')?.addEventListener('click', () => {
+    if (isAuthenticated()) window.showDashboardView({ reload: false });
+    else window.showAuthView();
+  });
+
+  document.querySelectorAll('.rail-scroll .nav-i').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const app = document.getElementById('app');
+      if (app) app.dataset.mnav = '';
+      const settingsEl = document.getElementById('settings-view');
+      if (settingsEl && !settingsEl.hidden) {
+        if (isAuthenticated()) {
+          window.showDashboardView({ reload: false });
+        } else {
+          window.showAuthView();
+          return;
+        }
+      }
+      const hash = link.getAttribute('href');
+      const content = document.querySelector('main.content');
+      const target = hash && hash.startsWith('#') ? document.querySelector(hash) : null;
+      if (content && target) {
+        const top = target.getBoundingClientRect().top - content.getBoundingClientRect().top + content.scrollTop - 8;
+        content.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+      }
+    });
+  });
+
+  syncSettingsUI();
+}
 
 function setDateRangeDays(days) {
   const end = new Date();
@@ -206,6 +308,7 @@ function renderEventsTable(events) {
 document.addEventListener('DOMContentLoaded', () => {
   setDateRangeDays(7);
   initAuthHandlers();
+  initSettingsHandlers();
 
   eventsTable = new DS.DataTable('#eventsTableShell', {
     key: 'sk',
